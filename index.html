@@ -55,6 +55,7 @@ kbd{background:#0b1733;border:1px solid var(--line);border-radius:6px;padding:1p
 #bl{right:calc(100px + env(safe-area-inset-right))}#br{right:calc(16px + env(safe-area-inset-right))}
 #bu{width:58px;height:58px;right:calc(66px + env(safe-area-inset-right));bottom:calc(108px + env(safe-area-inset-bottom));border-radius:50%;padding:0;background:rgba(36,64,122,.75);border:2px solid rgba(200,225,255,.4)}
 .dig svg{width:42px;height:42px;pointer-events:none}.dn{filter:brightness(1.5)}
+@media (max-height:500px){#toast{top:calc(36px + env(safe-area-inset-top))}#toast div{font-size:12.5px;padding:3px 10px;margin:0}}
 @media (orientation:portrait){.touch #stage{bottom:46%}.touch #big{top:14%}}
 </style></head><body>
 <div id="stage"><canvas id="cv" aria-label="Game board"></canvas></div>
@@ -86,6 +87,7 @@ kbd{background:#0b1733;border:1px solid var(--line);border-radius:6px;padding:1p
 <div class="menu" id="how" hidden><div class="card"><h2>How to play</h2>
 <p>You have a lantern for a head, so you can melt ice. You can't jump. Collect every ember on the level and golden ladders drop from the ceiling. Climb one to get out.</p>
 <p><b>Melting</b> opens a hole beside your feet for about six seconds, then it refreezes. A creature that falls in is stuck, and you can run across its head. If the ice closes on it, it shatters. If the ice closes on you, you're out for a moment.</p>
+<p><b>Stolen embers:</b> creatures sometimes pick up an ember, and you'll see it burning above their back. Stand on ice, let the creature come toward you, and melt the tile between you when it's two or three tiles away. It falls in and drops the ember above the hole. Run across its head within three seconds to grab it, or wait for the ice to refreeze and pick it up then.</p>
 <p><b>Items</b> (you carry one): the flare melts everything around you, the bell stops the creatures, and the boots make you quick.</p>
 <h3>Keyboard</h3><p><kbd>Arrows</kbd> or <kbd>W A S D</kbd> move, <kbd>Z</kbd> / <kbd>X</kbd> or <kbd>Q</kbd> / <kbd>E</kbd> melt left / right, <kbd>Space</kbd> use item, <kbd>R</kbd> give up if you're stuck (costs a heart), <kbd>Esc</kbd> menu.</p>
 <p class="dim">Two on one keyboard: player one has WASD, Q, E and F. Player two has the arrows, <kbd>,</kbd> <kbd>.</kbd> and <kbd>/</kbd>. Gamepads work too: shoulder buttons melt, A uses the item.</p>
@@ -163,8 +165,9 @@ function stepBody(w, p, b) {
   }
   if (p.nfT > 0 && --p.nfT === 0) p.nf = -1;
   const lad = climb(w, cx, cy), rope = w.g[i] === ROPE;
-  const under = solid(w, cx, cy + 1) || climb(w, cx, cy + 1) || !!w.trap[ix(cx, cy + 1)];
   const inHole = w.hole[i] > 0;
+  // frost creatures (and frozen players) always wedge in a melted hole; lantern folk drop through
+  const under = solid(w, cx, cy + 1) || climb(w, cx, cy + 1) || !!w.trap[ix(cx, cy + 1)] || (inHole && !!(p.foe || p.frost));
   if (!lad && p.nf !== i && (oy < 0 || (!under && !(rope && oy === 0)))) {
     p.fall = 1;
     if (ox !== 0) { p.x = approach(p.x, X, sp); p.mv = 1; return; }
@@ -497,7 +500,8 @@ function stepWorld(w, input) { // input(p) => array of input bitmasks to apply t
     const was = f.trap; stepBody(w, f, foeMind(w, f));
     if (!was && f.trap) emit(w, 't', f.x, f.y);
     const c = cellOf(f);
-    if (f.has && (f.trap || w.L.embers.length === 0)) { const up = c - W; if (up >= 0 && !w.emb[up] && !solid(w, up % W, (up / W) | 0)) { w.emb[up] = 1; f.has = 0; w.ver++; } }
+    if (f.has && (f.trap || w.L.embers.length === 0)) { const up = c - W; if (up >= 0 && !w.emb[up] && !solid(w, up % W, (up / W) | 0)) { w.emb[up] = 1; f.has = 0; w.ver++; } else if (dropEmber(w, Math.max(0, up), 1)) f.has = 0; if (!f.has) { f.full = 360; emit(w, 'l', f.x, f.y - T); } }
+    else if (f.full > 0) f.full--;
     else if (w.mode === 'coop' && !f.has && !f.trap && !f.fall && w.emb[c] && f.pick !== c && !w.hole[c + W]) { f.pick = c; if (rnd(w) < 0.22) { w.emb[c] = 0; f.has = 1; w.ver++; } }
     else if (!w.emb[c]) f.pick = -1;
   }
@@ -975,7 +979,7 @@ const Draw = (() => {
     c.fillStyle = tone; for (const [a, h, w] of [[-0.3, 0.55, 0.12], [-0.17, 0.75, 0.13], [0.0, 0.86, 0.14], [0.15, 0.7, 0.12]]) { const q = Math.sin(ph + a * 9) * 0.02 * m; c.beginPath(); c.moveTo(s * (a - w), -s * 0.36); c.lineTo(s * (a - 0.07), -s * (h + q)); c.lineTo(s * (a + w), -s * 0.36); c.fill(); }
     c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.moveTo(-s * 0.05, -s * 0.4); c.lineTo(-s * 0.06, -s * 0.8); c.lineTo(s * 0.03, -s * 0.4); c.fill();
     c.fillStyle = '#0c1430'; c.beginPath(); c.ellipse(s * 0.17, -s * 0.33, s * 0.12, s * 0.09, 0, 0, 7); c.fill(); c.fillStyle = f.trap ? '#ffd1d1' : '#fff'; c.beginPath(); c.arc(s * 0.2, -s * 0.33, s * 0.045, 0, 7); c.fill();
-    if (f.has) ember(-s * 0.12, -s * 0.3, s * 0.12, t); c.restore();
+    if (f.has) ember(0, -s * 0.98, s * 0.17, t); c.restore();
   }
   function ember(x, y, r, t) {
     const k = 1 + Math.sin(t * 0.12 + x) * 0.08; c.fillStyle = 'rgba(255,150,40,.25)'; c.beginPath(); c.arc(x, y, r * 1.8 * k, 0, 7); c.fill();
@@ -1035,7 +1039,7 @@ const Draw = (() => {
   return { init, size, frame, add, icon, bump: v => { shake = Math.max(shake, v); }, reset: () => { parts = []; key = ''; }, get cw() { return cw; } };
 })();
 
-const VER = 1, PRE = 'thawbreakers-v1-', $ = id => document.getElementById(id);
+const VER = 2, PRE = 'thawbreakers-v1-', $ = id => document.getElementById(id);
 const LS = { get: (k, d) => { try { const v = localStorage.getItem('thaw.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem('thaw.' + k, JSON.stringify(v)); } catch (e) {} } };
 const MODES = { coop: ['Expedition', 'Work together, share hearts'], rush: ['Ember Rush', 'Most embers in 2:30 wins'], frost: ['Frostbite', 'Dodge whoever is frozen'] };
 const DIFFS = { chill: ['Chill', 'Slow and fewer'], normal: ['Normal', 'A fair chase'], fierce: ['Fierce', 'Fast and more'] };
@@ -1238,15 +1242,15 @@ function leave(quiet) {
 }
 
 // ---------- feedback ----------
-const stats = { n: 0, off: 0, jump: 0 }; let hudKey = '', lastBeep = 9, endTimer = 0;
+const stats = { n: 0, off: 0, jump: 0 }; let carryTold = false, hudKey = '', lastBeep = 9, endTimer = 0;
 function big(a, b) { const e = $('big'); e.textContent = a || ''; if (b) { const s = document.createElement('small'); s.textContent = b; e.append(s); } }
-function toast(t) { const d = document.createElement('div'); d.textContent = t; const b = $('toast'); b.append(d); b.append(document.createElement('br')); while (b.children.length > 6) b.firstChild.remove(); setTimeout(() => { if (d.nextSibling) d.nextSibling.remove(); d.remove(); }, 3500); }
+function toast(t, ms = 3500) { const d = document.createElement('div'); d.textContent = t; const b = $('toast'); b.append(d); b.append(document.createElement('br')); while (b.children.length > 6) b.firstChild.remove(); setTimeout(() => { if (d.nextSibling) d.nextSibling.remove(); d.remove(); }, ms); }
 const nameOf = s => { const p = w && w.P.find(q => q.slot === s); return p ? p.name || 'Someone' : 'Someone'; };
 function onEvent(e, quiet) {
   const [k, x, y, a] = e, cx = x + T / 2, cy = y + T / 2, S1 = quiet ? () => {} : Snd.play;
   if (k === 'd') { S1('dig'); Draw.add(cx, cy, 14, '#d5f3ff', 1); Draw.add(cx, cy, 6, '#ffb45a', 1.2); }
   else if (k === 'e') { S1('ember'); Draw.add(cx, cy, 10, '#ffc766', 1.1, -0.02); } else if (k === 'i') S1('item'); else if (k === 'r') { S1('freeze'); Draw.add(cx, y, 4, '#ffffff', 0.5); }
-  else if (k === 'x') { S1('hurt'); Draw.add(cx, cy, 26, COL[a] || '#fff', 1.8); if (a === mySlot && !quiet) Draw.bump(9); } else if (k === 's') { S1('shatter'); Draw.add(cx, cy, 28, '#cfeaff', 2); } else if (k === 't') S1('trap');
+  else if (k === 'x') { S1('hurt'); Draw.add(cx, cy, 26, COL[a] || '#fff', 1.8); if (a === mySlot && !quiet) Draw.bump(9); } else if (k === 's') { S1('shatter'); Draw.add(cx, cy, 28, '#cfeaff', 2); } else if (k === 't') S1('trap'); else if (k === 'l') { S1('ember'); Draw.add(cx, cy, 12, '#ffc766', 1.2, -0.02); }
   else if (k === 'n') Draw.add(cx, cy, 12, '#bfe2ff', 1); else if (k === 'b') Draw.add(cx, cy, 14, '#ffe4a8', 1, -0.03);
   else if (k === 'ub') { S1('boom'); Draw.add(cx, cy, 50, '#ffae4a', 3); if (!quiet) Draw.bump(12); } else if (k === 'uz') S1('bell'); else if (k === 'uw') S1('boots');
   else if (quiet) return; else if (k === 'o') { S1('open'); toast('The way out is open. Climb a golden ladder!'); }
@@ -1254,8 +1258,10 @@ function onEvent(e, quiet) {
   else if (k === 'k') toast(`${nameOf(x)} ${y === undefined ? '' : a ? 'iced over ' : 'got '}${nameOf(y)}`); else if (k === 'c') { S1('hurt'); toast(`${nameOf(x)} passed the frost to ${nameOf(y)}`); if (y === mySlot) { Draw.bump(8); big('You\'re frozen!', 'Catch someone to thaw'); setTimeout(() => { if (w && !w.over) big(''); }, 1600); } }
 }
 function hud() {
-  const me = w.P.find(p => p.slot === mySlot); let n = 0; for (let i = 0; i < W * H; i++) n += w.emb[i]; for (const f of w.F) n += f.has ? 1 : 0;
-  const st = w.mode === 'coop' ? `\u2665 ${w.hearts}   ${w.open ? 'Climb out!' : n + ' ember' + (n === 1 ? '' : 's') + ' left'}   ${mmss(Math.max(0, w.t - 150))}` : mmss(w.left);
+  const me = w.P.find(p => p.slot === mySlot); let n = 0; for (let i = 0; i < W * H; i++) n += w.emb[i]; const held = w.F.reduce((a, f) => a + (f.has ? 1 : 0), 0); n += held;
+  if (w.mode === 'coop' && !w.open && !w.over && held && n === held && w.told !== 2) { w.told = 2; toast(`${held === 1 ? 'A creature has the last ember' : 'Creatures have the last embers'}. Melt the ice in front of it so it falls in, then grab the ember above the hole.`, 9000); }
+  else if (w.mode === 'coop' && held && !w.told && !carryTold) { w.told = 1; carryTold = true; toast('A creature picked up an ember. Trap it in a hole to make it drop it.', 6000); }
+  const st = w.mode === 'coop' ? `\u2665 ${w.hearts}   ${w.open ? 'Climb out!' : n + ' ember' + (n === 1 ? '' : 's') + ' left' + (held ? ` (${held} carried)` : '')}   ${mmss(Math.max(0, w.t - 150))}` : mmss(w.left);
   const it = me && me.item, tm = w.teams ? [0, 1].map(t => w.P.filter(p => p.slot % 2 === t).reduce((a, p) => a + p.score, 0)) : null;
   const k = st + it + (w.mode === 'coop' && w.P.length < 2 ? '' : w.P.map(p => p.score + ',' + p.frost + p.st + p.name).join()) + (role === 'client' ? rtt > 250 : ''); if (k === hudKey) return; hudKey = k;
   $('stat').textContent = st + (it ? '   Item: ' + ({ b: 'flare', z: 'bell', w: 'boots' })[it] : '') + (role === 'client' && rtt > 250 ? '   Slow connection' : '');

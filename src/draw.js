@@ -95,7 +95,7 @@ const Draw = (() => {
     c.fillStyle = tone; for (const [a, h, w] of [[-0.3, 0.55, 0.12], [-0.17, 0.75, 0.13], [0.0, 0.86, 0.14], [0.15, 0.7, 0.12]]) { const q = Math.sin(ph + a * 9) * 0.02 * m; c.beginPath(); c.moveTo(s * (a - w), -s * 0.36); c.lineTo(s * (a - 0.07), -s * (h + q)); c.lineTo(s * (a + w), -s * 0.36); c.fill(); }
     c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.moveTo(-s * 0.05, -s * 0.4); c.lineTo(-s * 0.06, -s * 0.8); c.lineTo(s * 0.03, -s * 0.4); c.fill();
     c.fillStyle = '#0c1430'; c.beginPath(); c.ellipse(s * 0.17, -s * 0.33, s * 0.12, s * 0.09, 0, 0, 7); c.fill(); c.fillStyle = f.trap ? '#ffd1d1' : '#fff'; c.beginPath(); c.arc(s * 0.2, -s * 0.33, s * 0.045, 0, 7); c.fill();
-    if (f.has) ember(-s * 0.12, -s * 0.3, s * 0.12, t); c.restore();
+    if (f.has) ember(0, -s * 0.98, s * 0.17, t); c.restore();
   }
   function ember(x, y, r, t) {
     const k = 1 + Math.sin(t * 0.12 + x) * 0.08; c.fillStyle = 'rgba(255,150,40,.25)'; c.beginPath(); c.arc(x, y, r * 1.8 * k, 0, 7); c.fill();

@@ -59,8 +59,9 @@ function stepBody(w, p, b) {
   }
   if (p.nfT > 0 && --p.nfT === 0) p.nf = -1;
   const lad = climb(w, cx, cy), rope = w.g[i] === ROPE;
-  const under = solid(w, cx, cy + 1) || climb(w, cx, cy + 1) || !!w.trap[ix(cx, cy + 1)];
   const inHole = w.hole[i] > 0;
+  // frost creatures (and frozen players) always wedge in a melted hole; lantern folk drop through
+  const under = solid(w, cx, cy + 1) || climb(w, cx, cy + 1) || !!w.trap[ix(cx, cy + 1)] || (inHole && !!(p.foe || p.frost));
   if (!lad && p.nf !== i && (oy < 0 || (!under && !(rope && oy === 0)))) {
     p.fall = 1;
     if (ox !== 0) { p.x = approach(p.x, X, sp); p.mv = 1; return; }
@@ -393,7 +394,8 @@ function stepWorld(w, input) { // input(p) => array of input bitmasks to apply t
     const was = f.trap; stepBody(w, f, foeMind(w, f));
     if (!was && f.trap) emit(w, 't', f.x, f.y);
     const c = cellOf(f);
-    if (f.has && (f.trap || w.L.embers.length === 0)) { const up = c - W; if (up >= 0 && !w.emb[up] && !solid(w, up % W, (up / W) | 0)) { w.emb[up] = 1; f.has = 0; w.ver++; } }
+    if (f.has && (f.trap || w.L.embers.length === 0)) { const up = c - W; if (up >= 0 && !w.emb[up] && !solid(w, up % W, (up / W) | 0)) { w.emb[up] = 1; f.has = 0; w.ver++; } else if (dropEmber(w, Math.max(0, up), 1)) f.has = 0; if (!f.has) { f.full = 360; emit(w, 'l', f.x, f.y - T); } }
+    else if (f.full > 0) f.full--;
     else if (w.mode === 'coop' && !f.has && !f.trap && !f.fall && w.emb[c] && f.pick !== c && !w.hole[c + W]) { f.pick = c; if (rnd(w) < 0.22) { w.emb[c] = 0; f.has = 1; w.ver++; } }
     else if (!w.emb[c]) f.pick = -1;
   }

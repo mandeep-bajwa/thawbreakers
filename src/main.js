@@ -1,4 +1,4 @@
-const VER = 1, PRE = 'thawbreakers-v1-', $ = id => document.getElementById(id);
+const VER = 2, PRE = 'thawbreakers-v1-', $ = id => document.getElementById(id);
 const LS = { get: (k, d) => { try { const v = localStorage.getItem('thaw.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem('thaw.' + k, JSON.stringify(v)); } catch (e) {} } };
 const MODES = { coop: ['Expedition', 'Work together, share hearts'], rush: ['Ember Rush', 'Most embers in 2:30 wins'], frost: ['Frostbite', 'Dodge whoever is frozen'] };
 const DIFFS = { chill: ['Chill', 'Slow and fewer'], normal: ['Normal', 'A fair chase'], fierce: ['Fierce', 'Fast and more'] };
@@ -201,15 +201,15 @@ function leave(quiet) {
 }
 
 // ---------- feedback ----------
-const stats = { n: 0, off: 0, jump: 0 }; let hudKey = '', lastBeep = 9, endTimer = 0;
+const stats = { n: 0, off: 0, jump: 0 }; let carryTold = false, hudKey = '', lastBeep = 9, endTimer = 0;
 function big(a, b) { const e = $('big'); e.textContent = a || ''; if (b) { const s = document.createElement('small'); s.textContent = b; e.append(s); } }
-function toast(t) { const d = document.createElement('div'); d.textContent = t; const b = $('toast'); b.append(d); b.append(document.createElement('br')); while (b.children.length > 6) b.firstChild.remove(); setTimeout(() => { if (d.nextSibling) d.nextSibling.remove(); d.remove(); }, 3500); }
+function toast(t, ms = 3500) { const d = document.createElement('div'); d.textContent = t; const b = $('toast'); b.append(d); b.append(document.createElement('br')); while (b.children.length > 6) b.firstChild.remove(); setTimeout(() => { if (d.nextSibling) d.nextSibling.remove(); d.remove(); }, ms); }
 const nameOf = s => { const p = w && w.P.find(q => q.slot === s); return p ? p.name || 'Someone' : 'Someone'; };
 function onEvent(e, quiet) {
   const [k, x, y, a] = e, cx = x + T / 2, cy = y + T / 2, S1 = quiet ? () => {} : Snd.play;
   if (k === 'd') { S1('dig'); Draw.add(cx, cy, 14, '#d5f3ff', 1); Draw.add(cx, cy, 6, '#ffb45a', 1.2); }
   else if (k === 'e') { S1('ember'); Draw.add(cx, cy, 10, '#ffc766', 1.1, -0.02); } else if (k === 'i') S1('item'); else if (k === 'r') { S1('freeze'); Draw.add(cx, y, 4, '#ffffff', 0.5); }
-  else if (k === 'x') { S1('hurt'); Draw.add(cx, cy, 26, COL[a] || '#fff', 1.8); if (a === mySlot && !quiet) Draw.bump(9); } else if (k === 's') { S1('shatter'); Draw.add(cx, cy, 28, '#cfeaff', 2); } else if (k === 't') S1('trap');
+  else if (k === 'x') { S1('hurt'); Draw.add(cx, cy, 26, COL[a] || '#fff', 1.8); if (a === mySlot && !quiet) Draw.bump(9); } else if (k === 's') { S1('shatter'); Draw.add(cx, cy, 28, '#cfeaff', 2); } else if (k === 't') S1('trap'); else if (k === 'l') { S1('ember'); Draw.add(cx, cy, 12, '#ffc766', 1.2, -0.02); }
   else if (k === 'n') Draw.add(cx, cy, 12, '#bfe2ff', 1); else if (k === 'b') Draw.add(cx, cy, 14, '#ffe4a8', 1, -0.03);
   else if (k === 'ub') { S1('boom'); Draw.add(cx, cy, 50, '#ffae4a', 3); if (!quiet) Draw.bump(12); } else if (k === 'uz') S1('bell'); else if (k === 'uw') S1('boots');
   else if (quiet) return; else if (k === 'o') { S1('open'); toast('The way out is open. Climb a golden ladder!'); }
@@ -217,8 +217,10 @@ function onEvent(e, quiet) {
   else if (k === 'k') toast(`${nameOf(x)} ${y === undefined ? '' : a ? 'iced over ' : 'got '}${nameOf(y)}`); else if (k === 'c') { S1('hurt'); toast(`${nameOf(x)} passed the frost to ${nameOf(y)}`); if (y === mySlot) { Draw.bump(8); big('You\'re frozen!', 'Catch someone to thaw'); setTimeout(() => { if (w && !w.over) big(''); }, 1600); } }
 }
 function hud() {
-  const me = w.P.find(p => p.slot === mySlot); let n = 0; for (let i = 0; i < W * H; i++) n += w.emb[i]; for (const f of w.F) n += f.has ? 1 : 0;
-  const st = w.mode === 'coop' ? `\u2665 ${w.hearts}   ${w.open ? 'Climb out!' : n + ' ember' + (n === 1 ? '' : 's') + ' left'}   ${mmss(Math.max(0, w.t - 150))}` : mmss(w.left);
+  const me = w.P.find(p => p.slot === mySlot); let n = 0; for (let i = 0; i < W * H; i++) n += w.emb[i]; const held = w.F.reduce((a, f) => a + (f.has ? 1 : 0), 0); n += held;
+  if (w.mode === 'coop' && !w.open && !w.over && held && n === held && w.told !== 2) { w.told = 2; toast(`${held === 1 ? 'A creature has the last ember' : 'Creatures have the last embers'}. Melt the ice in front of it so it falls in, then grab the ember above the hole.`, 9000); }
+  else if (w.mode === 'coop' && held && !w.told && !carryTold) { w.told = 1; carryTold = true; toast('A creature picked up an ember. Trap it in a hole to make it drop it.', 6000); }
+  const st = w.mode === 'coop' ? `\u2665 ${w.hearts}   ${w.open ? 'Climb out!' : n + ' ember' + (n === 1 ? '' : 's') + ' left' + (held ? ` (${held} carried)` : '')}   ${mmss(Math.max(0, w.t - 150))}` : mmss(w.left);
   const it = me && me.item, tm = w.teams ? [0, 1].map(t => w.P.filter(p => p.slot % 2 === t).reduce((a, p) => a + p.score, 0)) : null;
   const k = st + it + (w.mode === 'coop' && w.P.length < 2 ? '' : w.P.map(p => p.score + ',' + p.frost + p.st + p.name).join()) + (role === 'client' ? rtt > 250 : ''); if (k === hudKey) return; hudKey = k;
   $('stat').textContent = st + (it ? '   Item: ' + ({ b: 'flare', z: 'bell', w: 'boots' })[it] : '') + (role === 'client' && rtt > 250 ? '   Slow connection' : '');
