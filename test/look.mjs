@@ -1,0 +1,4 @@
+import {createRequire} from 'module';const {chromium}=createRequire('/opt/npm-tools/')('playwright');
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const c=await b.newContext({viewport:{width:1100,height:630}});const p=await c.newPage();p.on('pageerror',e=>console.log(e.message));await p.goto('http://localhost:8123/');await p.click('#bsolo');for(let i=0;i<3;i++)await p.click('#bbot');
+for(const [n,m,l,d] of [['a','coop',4,0],['b','coop',11,0],['c','frost',0,0],['d','coop',12,9]]){await p.evaluate(([m,l,d])=>{__T.lob.mode=m;__T.lob.level=l;if(d)__T.lob.depth=d;__T.begin();__T.auto=1},[m,l,d]);await p.waitForFunction(()=>__T.w.t>430);if(n==='b')await p.evaluate(()=>{__T.w.emb.fill(0);__T.w.F.forEach(f=>f.has=0)});await p.waitForTimeout(700);await p.screenshot({path:`shots/look_${n}.png`});}
+await b.close();

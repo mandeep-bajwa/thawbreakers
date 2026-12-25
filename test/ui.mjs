@@ -1,0 +1,13 @@
+import {createRequire} from 'module';const {chromium}=createRequire('/opt/npm-tools/')('playwright');
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-features=WebRtcHideLocalIpsWithMdns']});
+const errs=[];const pg=async(o={})=>{const c=await b.newContext({viewport:{width:1280,height:740},...o});const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push(m.text()));return p};
+const U='http://localhost:8123/?ps=9123';
+const h=await pg();await h.goto(U);await h.waitForTimeout(2500);await h.screenshot({path:'shots/home.png'});
+await h.fill('#name','Mandeep');await h.click('#bhost');await h.waitForFunction(()=>__T.room);const room=await h.evaluate(()=>__T.room);
+const ph=await pg({viewport:{width:844,height:390},hasTouch:true,isMobile:true,deviceScaleFactor:2});await ph.goto(U+'#'+room);await ph.fill('#name','Sukhu');await ph.click('#bjoin');await ph.waitForFunction(()=>__T.role==='client',null,{timeout:15000});
+await h.click('#bbot');await h.waitForTimeout(300);await h.screenshot({path:'shots/lobby.png'});await ph.screenshot({path:'shots/plobby.png'});
+await h.click('#bstart');await ph.waitForFunction(()=>__T.w&&!__T.w.pre);await h.waitForTimeout(300);
+await ph.evaluate(()=>{});await h.keyboard.down('ArrowRight');await h.waitForTimeout(900);await h.keyboard.up('ArrowRight');await h.keyboard.press('x');await h.waitForTimeout(400);
+await h.screenshot({path:'shots/game.png'});await ph.screenshot({path:'shots/pgame.png'});
+const port=await pg({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});await port.goto(U);await port.waitForTimeout(500);await port.screenshot({path:'shots/port0.png'});await port.click('#bsolo');await port.click('#bstart');await port.waitForTimeout(3500);await port.screenshot({path:'shots/port.png'});
+console.log('errors',errs);await b.close();
