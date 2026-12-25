@@ -7,7 +7,7 @@ let role = 'none', lob = null, w = null, meta = null, mySlot = 0, paused = false
 let peer = null, conns = new Map(), up = null, room = '', tok = LS.get('tok', ''), pend = [], seq = 0, buf = [], playT = 0, err = [0, 0], evq = [], sentVer = 0, pingAt = 0, rtt = 0, retry = 0, gone = false, lastMsg = 0, joinTimer = 0, outq = [];
 if (!tok) { tok = Math.random().toString(36).slice(2) + Date.now().toString(36); LS.set('tok', tok); }
 const clean = s => String(s || '').replace(/[\u0000-\u001f<>&"]/g, '').trim().slice(0, 14);
-const show = id => { for (const k of ['home', 'lobby', 'end', 'pause', 'how']) $(k).hidden = k !== id; };
+const show = id => { for (const k of ['home', 'lobby', 'end', 'pause', 'how', 'saves']) $(k).hidden = k !== id; };
 const inGame = () => !!w && role !== 'none';
 
 // ---------- input ----------
@@ -72,23 +72,65 @@ const isTouch = matchMedia('(pointer: coarse)').matches; if (isTouch) document.b
 if (!LS.get('mig3', 0)) { // the campaign grew from 12 levels to 50, and two of them moved
   const b = LS.get('best', {}); if (b[10]) b[35] = b[10]; if (b[11]) b[49] = b[11]; delete b[10]; delete b[11]; LS.set('best', b); LS.set('next', Math.min(10, LS.get('next', 0))); LS.set('mig3', 1);
 }
-const newLobby = () => ({ mode: 'coop', diff: LS.get('diff', 'normal'), level: Math.min(LS.get('next', 0), CAMPAIGN.length), depth: LS.get('depth', 1), teams: false, players: [], playing: false });
+const newLobby = () => ({ mode: 'coop', diff: LS.get('diff', 'normal'), level: Math.min(LS.get('next', 0), CAMPAIGN.length), depth: LS.get('depth', 1), teams: false, players: [], playing: false, run: 'run' + Date.now().toString(36), load: null });
 const freeSlot = () => { for (let i = 0; i < 6; i++) if (!lob.players.some(p => p.slot === i)) return i; return -1; };
 const BOTS = ['Wick', 'Soot', 'Tinder', 'Cinder', 'Kindle', 'Flint'];
 function startLocal(r) {
   Snd.init(); const nm = clean($('name').value) || 'Player'; LS.set('name', nm);
   bview = -1; role = r; lob = newLobby(); lob.players.push({ id: 'me', slot: 0, name: nm, on: true }); mySlot = 0; w = null; demo = null; uiLobby(); show('lobby');
 }
+// ---------- saving ----------
+const whoIs = p => { const q = lob.players.find(a => a.slot === p.slot) || {}; return { me: q.id === 'me', tok: q.tok || '', name: p.name || q.name || '' }; };
+const canSave = () => !!lob && lob.mode === 'coop' && (role === 'solo' || role === 'host');
+function makeSave(id, atNext) {
+  const live = w && !w.over && !atNext, s = { id, run: lob.run, at: Date.now(), role, diff: lob.diff, level: lob.level, depth: lob.depth, crew: lob.players.map(p => p.name) };
+  if (live) { s.m = { name: meta.name, rows: meta.rows, theme: meta.theme, mon: meta.mon }; if (!w.pre) { s.snap = freezeWorld(w, whoIs); s.hearts = w.hearts; s.left = w.emb.reduce((a, b) => a + b, 0) + w.F.reduce((a, f) => a + (f.has ? 1 : 0), 0); } }
+  return s;
+}
+let autoAt = 0;
+function autosave(next) { if (canSave() && (w || next)) { autoAt = Date.now(); Saves.put(makeSave('auto', next)); } }
+function saveNow() {
+  if (!canSave() || !w) return; const r = Saves.put(makeSave(lob.run, false));
+  $('psaved').textContent = r === 'ok' ? 'Saved. Find it under Saved games on the home screen.' : r === 'full' ? 'You have 8 saved games. Delete one first, from Saved games on the home screen.' : 'This browser wouldn\'t store the save. Private browsing can cause that.';
+}
+const saveTitle = s => s.level < CAMPAIGN.length ? `${s.level + 1}. ${CAMPAIGN[s.level].name}` : `Endless, depth ${s.depth}`;
+const saveInfo = s => s.snap ? `Mid-level, ${s.hearts} heart${s.hearts === 1 ? '' : 's'}, ${s.left ? s.left + ' ember' + (s.left === 1 ? '' : 's') + ' left' : 'way out open'}` : 'Start of the level';
+function loadSave(s, r) {
+  if (r === 'host') host(); else startLocal('solo'); if (!lob) return;
+  lob.mode = 'coop'; lob.diff = DIFF[s.diff] ? s.diff : 'normal'; lob.level = Math.max(0, Math.min(CAMPAIGN.length, s.level)); lob.depth = Math.max(1, s.depth | 0); if (s.run) lob.run = s.run; lob.load = s.m ? s : null; bview = -1;
+  LS.set('next', Math.max(LS.get('next', 0), lob.level)); if (lob.level === CAMPAIGN.length) LS.set('depth', Math.max(LS.get('depth', 1), lob.depth)); uiLobby();
+}
+function uiHome() { const s = Saves.all()[0]; $('bcont').hidden = !s; if (s) { $('bcont').textContent = 'Continue: ' + saveTitle(s); $('bcont').onclick = () => { Snd.init(); loadSave(s, s.role === 'host' ? 'host' : 'solo'); }; } }
+function uiSaves(msg) {
+  const box = $('slist'), l = Saves.all(); box.textContent = ''; $('smsg').textContent = msg || (l.length ? '' : 'Nothing saved yet. Expeditions save themselves as you play.');
+  for (const s of l) {
+    const d = document.createElement('div'), t = document.createElement('b'), i = document.createElement('p'), r = document.createElement('div'); d.className = 'save'; r.className = 'row';
+    t.textContent = saveTitle(s) + (s.id === 'auto' ? ' (autosave)' : ''); i.className = 'dim'; const when = new Date(s.at);
+    i.textContent = `${saveInfo(s)}. ${DIFFS[s.diff] ? DIFFS[s.diff][0] : ''}. ${(s.crew || []).slice(0, 6).map(clean).join(', ')}. ${when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+    const b = (x, c, f) => { const e = document.createElement('button'); e.textContent = x; e.className = c; e.onclick = () => f(e); r.append(e); };
+    b('Play solo', '', () => loadSave(s, 'solo')); b('Host a room', 'go', () => loadSave(s, 'host'));
+    b('Copy code', 'quiet', async () => { const c = Saves.code(s); $('scode').value = c; try { await navigator.clipboard.writeText(c); $('smsg').textContent = 'Code copied. Paste it under Saved games on the other device.'; } catch (e) { $('scode').focus(); $('scode').select(); $('smsg').textContent = 'Copy the code from the box below.'; } });
+    b('Delete', 'quiet', e => { if (e.dataset.sure) { Saves.del(s.id); uiSaves('Deleted.'); uiHome(); } else { e.dataset.sure = 1; e.textContent = 'Really delete?'; } });
+    d.append(t, i, r); box.append(d);
+  }
+}
+function readCode() {
+  const o = Saves.read($('scode').value); if (!o) { $('smsg').textContent = 'That doesn\'t look like a complete save code.'; return; }
+  const b = LS.get('best', {}); for (const k in o.best) if (!b[k] || o.best[k] < b[k]) b[k] = o.best[k]; LS.set('best', b);
+  const r = Saves.put({ id: 'run' + Date.now().toString(36), run: 'run' + Date.now().toString(36), at: Date.now(), role: 'solo', diff: o.diff, level: o.level, depth: o.depth, crew: [] }); $('scode').value = ''; uiSaves(r === 'ok' ? 'Added to your saved games.' : 'Couldn\'t add it. Delete a save and try again.'); uiHome();
+}
+
 function mapInfo() {
+  if (lob.load && lob.mode === 'coop') return { ...lob.load.m, hint: '' };
   if (lob.mode !== 'coop') { const a = ARENAS[lob.level % ARENAS.length]; return { name: a.name, rows: a.rows, theme: lob.level % 5 }; }
   if (lob.level < CAMPAIGN.length) { const l = CAMPAIGN[lob.level]; return { name: `${lob.level + 1}. ${l.name}`, rows: l.rows, hint: l.hint, theme: l.biome, mon: l.mon }; }
   const g = genLevel(4242 + lob.depth * 31, lob.depth) || CAMPAIGN[10 + lob.depth % 40]; return { name: `Endless, depth ${lob.depth}`, rows: g.rows, hint: 'No two depths are alike.', theme: g.biome || 0, mon: g.mon };
 }
 function begin() {
-  if (role === 'client') return; const m = mapInfo();
+  if (role === 'client') return; const m = mapInfo(), load = lob.mode === 'coop' ? lob.load : null; lob.load = null;
   if (lob.mode !== 'coop' && lob.players.length < 2) { while (lob.players.length < 4) addBot(); }
   lob.playing = true; meta = { name: m.name, rows: m.rows, hint: m.hint || '', theme: m.theme, mon: m.mon, mode: lob.mode, diff: lob.diff, teams: lob.teams && lob.mode === 'rush', seed: (Math.random() * 1e9) | 0, players: lob.players.map(p => ({ id: p.id, slot: p.slot, name: p.name, bot: !!p.bot || !p.on })) };
-  setWorld(meta); if (meta.hint) { w.pre = 260; w.t = -110; } evq = []; paused = false; sendAll({ k: 'start', m: meta }); sendLobby();
+  setWorld(meta); if (meta.hint) { w.pre = 260; w.t = -110; } if (load && load.snap) { thawWorld(w, load.snap, whoIs); big(m.name, 'Picking up where you left off'); } autosave(); evq = []; paused = false; sendAll({ k: 'start', m: meta }); sendLobby();
 }
 function setWorld(m) {
   w = mkWorld({ rows: m.rows, mon: m.mon }, m); w.uid = ++uid; theme = m.theme; demo = null; acc = 0; seq = 0; pend = []; buf = []; err = [0, 0]; outq = []; sentVer = 0; playT = 0;
@@ -112,13 +154,14 @@ function uiLobby() {
     opts($('modes'), Object.entries(MODES).map(([k, v]) => [k, ...v]), lob.mode, k => { if ((k === 'coop') !== (lob.mode === 'coop')) { lob.level = k === 'coop' ? Math.min(CAMPAIGN.length, LS.get('next', 0)) : 0; bview = -1; } lob.mode = k; });
     const best = LS.get('best', {}); $('lvh').textContent = lob.mode === 'coop' ? 'Level' : 'Arena';
     const co = lob.mode === 'coop', N = CAMPAIGN.length; $('biomes').hidden = !co; if (bview < 0) bview = Math.min(5, lob.level / 10 | 0);
-    if (co) opts($('biomes'), THEME.map((t, b) => [b, t.name, `Levels ${b * 10 + 1} to ${b * 10 + 10}`]).concat([[5, 'Endless', 'Depth ' + lob.depth]]), bview, b => { bview = b; const n = LS.get('next', 0); lob.level = b === 5 ? N : (n / 10 | 0) === b ? n : b * 10; });
+    if (co) opts($('biomes'), THEME.map((t, b) => [b, t.name, `Levels ${b * 10 + 1} to ${b * 10 + 10}`]).concat([[5, 'Endless', 'Depth ' + lob.depth]]), bview, b => { bview = b; const n = LS.get('next', 0); lob.load = null; lob.level = b === 5 ? N : (n / 10 | 0) === b ? n : b * 10; });
     $('levels').hidden = co && bview === 5;
-    opts($('levels'), co ? CAMPAIGN.map((l, i) => [i, `${i + 1}. ${l.name}`, best[i] ? 'Best ' + mmss(best[i]) : '']).slice(bview * 10, bview * 10 + 10) : ARENAS.map((l, i) => [i, l.name]), lob.level, k => { lob.level = k; });
+    opts($('levels'), co ? CAMPAIGN.map((l, i) => [i, `${i + 1}. ${l.name}`, best[i] ? 'Best ' + mmss(best[i]) : '']).slice(bview * 10, bview * 10 + 10) : ARENAS.map((l, i) => [i, l.name]), lob.level, k => { lob.level = k; lob.load = null; });
     opts($('diffs'), Object.entries(DIFFS).map(([k, v]) => [k, ...v]), lob.diff, k => { lob.diff = k; LS.set('diff', k); });
     $('teamrow').hidden = lob.mode !== 'rush'; opts($('teams'), [[false, 'Everyone for themselves'], [true, 'Two teams', 'Odd against even seats']], lob.teams, k => { lob.teams = k; });
   }
-  $('bstart').hidden = !host; $('wait').textContent = host ? (lob.mode !== 'coop' && lob.players.length < 2 ? 'Bots will fill in if you start alone.' : '') : `Waiting for the host to start ${MODES[lob.mode][0]}.`;
+  $('resume').hidden = !(host && lob.load && lob.mode === 'coop'); if (lob.load) $('rtext').textContent = `Saved game: ${saveTitle(lob.load)}. ${saveInfo(lob.load)}.`;
+  $('bstart').textContent = lob.load && lob.mode === 'coop' ? 'Continue' : 'Start'; $('bstart').hidden = !host; $('wait').textContent = host ? (lob.mode !== 'coop' && lob.players.length < 2 ? 'Bots will fill in if you start alone.' : '') : `Waiting for the host to start ${MODES[lob.mode][0]}.`;
 }
 function sync() { uiLobby(); sendLobby(); }
 const mmss = t => { const s = Math.max(0, Math.ceil(t / 60)); return (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0'); };
@@ -220,9 +263,10 @@ function gotSnap(s) {
   for (const e of s.ev) onEvent(e); if (s.over && !w.over) { w.over = s.over; finish(); }
 }
 function leave(quiet) {
+  if (w && !w.over) autosave();
   if (!quiet && up && up.open) tx(up, { k: 'bye' }); if (role === 'host') sendAll({ k: 'no', why: 'The host closed the room.' }); gone = true;
   const o = peer; peer = null; up = null; conns = new Map(); if (o) setTimeout(() => o.destroy(), 250); role = 'none'; w = null; lob = null; room = ''; retry = 0; paused = false; clearTimeout(endTimer);
-  history.replaceState(null, '', location.pathname + location.search); $('hud').hidden = true; $('pad').hidden = true; big(''); Snd.stop(); show('home'); startDemo();
+  history.replaceState(null, '', location.pathname + location.search); $('hud').hidden = true; $('pad').hidden = true; big(''); Snd.stop(); show('home'); uiHome(); startDemo();
 }
 
 // ---------- feedback ----------
@@ -258,7 +302,8 @@ function hud() {
 }
 function finish() {
   const o = w.over, co = w.mode === 'coop'; big(''); Snd.play(o.win ? 'win' : 'lose'); if (role !== 'client') lob.playing = false;
-  if (co && o.win && role !== 'client') { const t = o.t - 150; if (lob.level < CAMPAIGN.length) { const b = LS.get('best', {}); if (!b[lob.level] || t < b[lob.level]) b[lob.level] = t; LS.set('best', b); LS.set('next', Math.max(LS.get('next', 0), Math.min(CAMPAIGN.length, lob.level + 1))); } else LS.set('depth', lob.depth + 1); }
+  if (co && o.win && role !== 'client') { const t = o.t - 150; if (lob.level < CAMPAIGN.length) { const b = LS.get('best', {}); if (!b[lob.level] || t < b[lob.level]) b[lob.level] = t; LS.set('best', b); LS.set('next', Math.max(LS.get('next', 0), Math.min(CAMPAIGN.length, lob.level + 1))); } else LS.set('depth', lob.depth + 1);
+    const l0 = lob.level, d0 = lob.depth; if (lob.level < CAMPAIGN.length) lob.level++; else lob.depth++; autosave(true); lob.level = l0; lob.depth = d0; }
   const wid = w.uid; clearTimeout(endTimer); endTimer = setTimeout(() => {
     if (!w || w.uid !== wid) return; $('pad').hidden = true; const s = w.P.slice().sort((a, b) => b.score - a.score); let t;
     if (co) t = o.win ? `Level cleared in ${mmss(o.t - 150)}` : 'The cold wins this one';
@@ -269,9 +314,9 @@ function finish() {
   }, 1300);
 }
 function togglePause() {
-  if (!inGame() || !$('end').hidden) return; const open = $('pause').hidden; releaseAll(); if (open) { show('pause'); const h = role !== 'client'; $('pt').textContent = h ? 'Paused' : 'Menu'; $('prestart').hidden = $('plobby').hidden = !h; if (h) paused = true; } else { show(''); if (role !== 'client') paused = false; } if (role === 'host') snapshot();
+  if (!inGame() || !$('end').hidden) return; const open = $('pause').hidden; releaseAll(); if (open) { show('pause'); const h = role !== 'client'; $('pt').textContent = h ? 'Paused' : 'Menu'; $('prestart').hidden = $('plobby').hidden = !h; $('psave').hidden = !(canSave() && !w.over); $('psaved').textContent = h || w.mode !== 'coop' ? '' : 'The host can save this game.'; if (h) paused = true; } else { show(''); if (role !== 'client') paused = false; } if (role === 'host') snapshot();
 }
-function toLobby() { if (role === 'client') return; bview = -1; clearTimeout(endTimer); w = null; paused = false; lob.playing = false; lob.players = lob.players.filter(p => p.on); $('hud').hidden = true; $('pad').hidden = true; big(''); Snd.stop(); show('lobby'); sync(); }
+function toLobby() { if (role === 'client') return; if (w && !w.over) autosave(); bview = -1; clearTimeout(endTimer); w = null; paused = false; lob.playing = false; lob.players = lob.players.filter(p => p.on); $('hud').hidden = true; $('pad').hidden = true; big(''); Snd.stop(); show('lobby'); sync(); }
 
 // ---------- loop ----------
 const save = l => { for (const p of l) { p.px = p.x; p.py = p.y; } };
@@ -313,7 +358,9 @@ function advance(now) { let d = now - last; last = now; if (d > 2500) d = 2500; 
 function loop(now) { requestAnimationFrame(loop); if (document.hidden) return; advance(now); ft++; const v = view(Math.min(1, acc / STEP)); if (v) Draw.frame(w || demo, v, w ? (paused ? w.t : ft) : ft, theme, w ? mySlot : -1); if (w) hud(); }
 // keep hosting when the tab is in the background
 try { const wk = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' }))); wk.onmessage = () => { if (document.hidden && role === 'host') advance(performance.now()); }; } catch (e) {}
+document.addEventListener('visibilitychange', () => { if (document.hidden && w && !w.over) autosave(); }); // phones may close a hidden page without warning
 setInterval(() => {
+  if (w && !w.over && !w.pre && !paused && Date.now() - autoAt > 10000) autosave();
   if (role === 'client' && up) { tx(up, { k: 'ping', t: performance.now() }); if (lastMsg && Date.now() - lastMsg > 9000) { lastMsg = Date.now(); lost(); } }
   if (role === 'host') for (const c of [...conns.values()]) if (c.seen && Date.now() - c.seen > 12000) { hostLost(c); try { c.close(); } catch (e) {} }
 }, 2000);
@@ -325,6 +372,7 @@ function layout() {
 // ---------- buttons ----------
 $('bhost').onclick = () => host(); $('bsolo').onclick = () => startLocal('solo'); $('bjoin').onclick = () => join($('code').value); $('bstart').onclick = begin; $('bleave').onclick = () => leave(); $('bbot').onclick = () => { addBot(); sync(); };
 $('bcouch').onclick = () => { const s = freeSlot(); if (s >= 0) lob.players.push({ id: 'couch', slot: s, name: 'Player ' + (s + 1), on: true }); sync(); };
+$('psave').onclick = saveNow; $('bsaves').onclick = () => { uiSaves(); show('saves'); }; $('savesx').onclick = () => show('home'); $('sread').onclick = readCode; $('rover').onclick = () => { lob.load = null; sync(); };
 $('bmenu').onclick = togglePause; $('presume').onclick = togglePause; $('prestart').onclick = () => begin(); $('plobby').onclick = toLobby; $('elob').onclick = toLobby; $('pleave').onclick = () => leave(); $('eagain').onclick = () => begin();
 $('enext').onclick = () => { if (lob.mode !== 'coop') lob.level = (lob.level + 1) % ARENAS.length; else if (lob.level < CAMPAIGN.length) lob.level++; else lob.depth++; begin(); };
 let howFrom = 'home';
@@ -336,8 +384,8 @@ $('bhow').onclick = () => { howFrom = 'home'; show('how'); }; $('phow').onclick 
 $('binv').onclick = async () => { const u = location.href.split('#')[0].split('?')[0] + '#' + room; try { if (navigator.share && isTouch) { await navigator.share({ title: 'Thawbreakers', text: 'Join my Thawbreakers room: ' + room, url: u }); return; } } catch (e) { if (e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch (e) { prompt('Copy this link', u); } };
 const sndUi = () => { Snd.set(set.s, set.m); LS.set('set', set); document.querySelectorAll('.snd').forEach(b => { b.textContent = 'Sound ' + (set.s ? 'on' : 'off'); }); document.querySelectorAll('.mus').forEach(b => { b.textContent = 'Music ' + (set.m ? 'on' : 'off'); }); };
 document.querySelectorAll('.snd').forEach(b => { b.onclick = () => { set.s = !set.s; sndUi(); }; }); document.querySelectorAll('.mus').forEach(b => { b.onclick = () => { set.m = !set.m; sndUi(); }; });
-addEventListener('pointerdown', () => Snd.init(), { capture: true }); addEventListener('resize', layout); addEventListener('orientationchange', () => setTimeout(layout, 250)); addEventListener('pagehide', () => { if (role === 'host') sendAll({ k: 'no', why: 'The host closed the room.' }); else if (up) tx(up, { k: 'bye' }); });
+addEventListener('pointerdown', () => Snd.init(), { capture: true }); addEventListener('resize', layout); addEventListener('orientationchange', () => setTimeout(layout, 250)); addEventListener('pagehide', () => { if (w && !w.over) autosave(); if (role === 'host') sendAll({ k: 'no', why: 'The host closed the room.' }); else if (up) tx(up, { k: 'bye' }); });
 addEventListener('beforeunload', e => { if (role === 'host' && conns.size && w) e.preventDefault(); });
-$('name').value = LS.get('name', ''); Draw.init($('cv')); layout(); sndUi(); startDemo(); const hc = location.hash.slice(1).toUpperCase(); if (/^[A-Z]{5}$/.test(hc)) { $('code').value = hc; $('err').textContent = 'You\'re invited to room ' + hc + '. Enter your name and press Join.'; }
+uiHome(); $('name').value = LS.get('name', ''); Draw.init($('cv')); layout(); sndUi(); startDemo(); const hc = location.hash.slice(1).toUpperCase(); if (/^[A-Z]{5}$/.test(hc)) { $('code').value = hc; $('err').textContent = 'You\'re invited to room ' + hc + '. Enter your name and press Join.'; }
 last = performance.now(); requestAnimationFrame(loop);
 if (local) window.__T = { get w() { return w; }, get role() { return role; }, get room() { return room; }, get lob() { return lob; }, get err() { return err; }, get pend() { return pend; }, get slot() { return mySlot; }, get buf() { return buf; }, set auto(v) { auto = v ? { goal: -1, gt: 0, how: '' } : null; }, stats, begin, cut: () => up && up.close(), cellOf, botMind };

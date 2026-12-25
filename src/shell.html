@@ -43,6 +43,7 @@ input{background:#0b1733;border:1.5px solid var(--line);border-radius:12px;paddi
 .pick button small{display:block;font-weight:500;color:var(--dim);font-size:13px;margin-top:2px}.pick button[aria-pressed=true]{border-color:var(--warm);background:#2a2f4d}
 .lv{grid-template-columns:repeat(auto-fill,minmax(122px,1fr))}.lv button{padding:8px 10px;font-size:14px}
 .bio{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.guide{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}.guide div{display:flex;gap:10px;align-items:center;background:#0f1e40;border-radius:12px;padding:6px 10px}.guide canvas{width:48px;height:48px;flex:none}.guide p{margin:0;font-size:14px;line-height:1.3}
+.save{background:#0f1e40;border-radius:14px;padding:12px 14px;margin:10px 0}.save p{margin:2px 0 8px}.save .row button{min-height:40px;padding:6px 12px;font-size:14px}
 .pl{list-style:none;margin:0;padding:0;display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 .pl li{display:flex;align-items:center;gap:8px;background:#0f1e40;border-radius:10px;padding:6px 6px 6px 12px;min-height:44px;font-weight:700;overflow:hidden}.pl li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl li button{min-height:34px;padding:2px 10px;font-size:13px}
 .codebox{font-size:34px;font-weight:900;letter-spacing:.16em;color:var(--warm);-webkit-user-select:text;user-select:text}
@@ -71,27 +72,31 @@ kbd{background:#0b1733;border:1px solid var(--line);border-radius:6px;padding:1p
 <div class="menu" id="home"><div class="card"><h1>Thaw<b>breakers</b></h1>
 <p style="font-size:18px;margin:16px 0">Melt the floor. Grab the embers. Climb out before the cold gets you.</p>
 <input id="name" maxlength="14" placeholder="Your name" aria-label="Your name" autocomplete="off" style="max-width:340px;text-align:center">
+<button class="go" id="bcont" hidden style="width:100%;max-width:340px;margin-top:12px"></button>
 <div class="row mid" style="max-width:340px;margin:12px auto 0"><button class="go" id="bhost">Host a room</button><button id="bsolo">Play solo</button></div>
 <div class="row" style="max-width:340px;margin:12px auto 0;flex-wrap:nowrap"><input id="code" maxlength="5" placeholder="CODE" aria-label="Room code" autocomplete="off" autocapitalize="characters"><button id="bjoin" style="flex:0 0 auto">Join</button></div>
 <p id="err" role="alert" style="color:#ffb3a8;font-weight:700;min-height:1.4em"></p>
-<div class="row mid"><button class="quiet" id="bhow" style="flex:0 0 auto">How to play</button><button class="quiet snd" style="flex:0 0 auto"></button><button class="quiet mus" style="flex:0 0 auto"></button></div></div></div>
+<div class="row mid"><button class="quiet" id="bsaves" style="flex:0 0 auto">Saved games</button><button class="quiet" id="bhow" style="flex:0 0 auto">How to play</button><button class="quiet snd" style="flex:0 0 auto"></button><button class="quiet mus" style="flex:0 0 auto"></button></div></div></div>
 
 <div class="menu" id="lobby" hidden><div class="card wide">
 <div id="share" class="row" style="align-items:center;margin-bottom:10px"><div style="flex:0 0 auto"><div class="dim">Room code</div><div class="codebox" id="rcode"></div></div><div class="row" style="justify-content:flex-end"><button class="go" id="binv" style="flex:0 0 auto">Share invite link</button></div></div>
 <h3 style="margin-top:0">Players</h3><ul class="pl" id="plist"></ul>
 <div class="row" id="hostadd" style="margin-top:8px"><button class="quiet" id="bbot">Add a bot</button><button class="quiet" id="bcouch">Add a player on this device</button></div>
+<div id="resume" class="save" hidden style="margin-top:12px"><p id="rtext" style="margin:0 0 8px"></p><button class="quiet" id="rover">Start this level over instead</button></div>
 <div id="opts"><h3>Game</h3><div class="pick" id="modes"></div><h3 id="lvh">Level</h3><div class="pick bio" id="biomes" style="margin-bottom:8px"></div><div class="pick lv" id="levels"></div><h3>Frost creatures</h3><div class="pick" id="diffs"></div><div id="teamrow"><h3>Sides</h3><div class="pick" id="teams"></div></div></div>
 <p id="wait" class="dim" style="font-size:16px"></p>
 <div class="row foot" style="margin-top:8px"><button class="quiet" id="bleave" style="flex:0 0 auto">Leave</button><button class="go" id="bstart">Start</button></div></div></div>
 
 <div class="menu" id="end" hidden><div class="card"><h2 id="endt"></h2><div id="endb"></div><div class="row"><button class="quiet" id="elob">Change game</button><button id="eagain">Play again</button><button class="go" id="enext">Next level</button></div><p class="dim" id="endw"></p></div></div>
-<div class="menu" id="pause" hidden><div class="card"><h2 id="pt">Menu</h2><div class="row" style="flex-direction:column"><button class="go" id="presume">Back to the game</button><button id="prestart">Restart this level</button><button id="plobby">Change game</button><div class="row"><button class="quiet snd"></button><button class="quiet mus"></button></div><button class="quiet" id="phow">How to play</button><button class="quiet" id="pleave">Leave</button></div></div></div>
+<div class="menu" id="pause" hidden><div class="card"><h2 id="pt">Menu</h2><div class="row" style="flex-direction:column"><button class="go" id="presume">Back to the game</button><button id="psave">Save game</button><p class="dim" id="psaved" role="status" style="margin:0;text-align:center"></p><button id="prestart">Restart this level</button><button id="plobby">Change game</button><div class="row"><button class="quiet snd"></button><button class="quiet mus"></button></div><button class="quiet" id="phow">How to play</button><button class="quiet" id="pleave">Leave</button></div></div></div>
+<div class="menu" id="saves" hidden><div class="card"><h2>Saved games</h2><p id="smsg" class="dim" role="status"></p><div id="slist"></div><h3>Bring in a save from another device</h3><div class="row" style="flex-wrap:nowrap"><input id="scode" placeholder="Paste a save code" aria-label="Save code" autocomplete="off"><button id="sread" style="flex:0 0 auto">Add</button></div><button class="go" id="savesx" style="width:100%;margin-top:16px">Done</button></div></div>
 <div class="menu" id="how" hidden><div class="card"><h2>How to play</h2>
 <p>You have a lantern for a head, so you can melt ice. You can't jump. Collect every ember on the level and golden ladders drop from the ceiling. Climb one to get out.</p>
 <p><b>Melting</b> opens a hole beside your feet for about six seconds, then it refreezes. A creature that falls in is stuck, and you can run across its head. If the ice closes on it, it shatters. If the ice closes on you, you're out for a moment.</p>
 <p><b>Stolen embers:</b> creatures sometimes pick up an ember, and you'll see it burning above their back. Stand on ice, let the creature come toward you, and melt the tile between you when it's two or three tiles away. It falls in and drops the ember above the hole. Run across its head within three seconds to grab it, or wait for the ice to refreeze and pick it up then.</p>
 <p>You carry one item at a time and choose when to use it.</p>
 <div id="guide"></div>
+<p><b>Saving:</b> expeditions save themselves as you play, even if you close the page. To keep a separate save, open Menu and choose Save game. Online, the host's device holds the save.</p>
 <h3>Keyboard</h3><p><kbd>Arrows</kbd> or <kbd>W A S D</kbd> move, <kbd>Z</kbd> / <kbd>X</kbd> or <kbd>Q</kbd> / <kbd>E</kbd> melt left / right, <kbd>Space</kbd> use item, <kbd>R</kbd> give up if you're stuck (costs a heart), <kbd>Esc</kbd> menu.</p>
 <p class="dim">Two on one keyboard: player one has WASD, Q, E and F. Player two has the arrows, <kbd>,</kbd> <kbd>.</kbd> and <kbd>/</kbd>. Gamepads work too: shoulder buttons melt, A uses the item.</p>
 <h3>Phone or tablet</h3><p>Drag on the left side to move. The orange buttons melt left and right. Turn the phone sideways for a bigger view.</p>
