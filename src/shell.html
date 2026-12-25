@@ -24,9 +24,9 @@ button:hover{filter:brightness(1.13)}button:active{transform:translateY(1px)}but
 #stat{white-space:pre!important}#hud .sp{flex:1;background:none}#scores{display:flex;gap:10px;flex-wrap:wrap;white-space:normal!important}
 #scores span i,.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:0}
 #hud button{pointer-events:auto;min-height:36px;padding:4px 12px;font-size:14px;background:rgba(36,64,122,.9)}
-#big{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:clamp(28px,7vw,64px);font-weight:900;pointer-events:none;text-shadow:0 3px 0 #071026,0 0 24px #071026}
-#big small{display:block;font-size:clamp(14px,2.4vw,20px);font-weight:600;color:#dce9ff;margin-top:6px;padding:0 24px}
-#toast{position:absolute;left:0;right:0;top:calc(52px + env(safe-area-inset-top));text-align:center;pointer-events:none}
+#big{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:clamp(28px,min(7vw,9vh),150px);font-weight:900;pointer-events:none;text-shadow:0 3px 0 #071026,0 0 24px #071026}
+#big small{display:block;font-size:clamp(14px,min(2.4vw,3vh),46px);font-weight:600;color:#dce9ff;margin-top:6px;padding:0 24px}
+#toast{position:absolute;left:0;right:0;top:calc(52px*var(--z,1) + env(safe-area-inset-top));text-align:center;pointer-events:none}
 #toast div{display:inline-block;background:rgba(7,16,38,.85);border-radius:10px;padding:5px 12px;margin:2px;font-size:14px;font-weight:600}
 .menu{position:absolute;inset:0;overflow:auto;display:flex;background:rgba(6,13,33,.66);padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));touch-action:pan-y}
 .card{margin:auto;width:min(560px,100%);background:var(--pane);border:1.5px solid var(--line);border-radius:20px;padding:20px}
@@ -48,6 +48,7 @@ input{background:#0b1733;border:1.5px solid var(--line);border-radius:12px;paddi
 .codebox{font-size:34px;font-weight:900;letter-spacing:.16em;color:var(--warm);-webkit-user-select:text;user-select:text}
 table{width:100%;border-collapse:collapse;margin:10px 0;font-variant-numeric:tabular-nums}td,th{padding:7px 6px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}th{font-size:13px;color:var(--dim)}
 kbd{background:#0b1733;border:1px solid var(--line);border-radius:6px;padding:1px 7px;font:700 13px ui-monospace,monospace}
+#hud>*,#toast div,.card{zoom:var(--z,1)}.card.wide{zoom:var(--zw,1)}#lobby .foot{position:sticky;bottom:calc(-1*env(safe-area-inset-bottom));background:var(--pane);padding:12px 0;margin-bottom:-12px}
 [hidden]{display:none!important}
 #pad{position:absolute;inset:0;pointer-events:none;touch-action:none}#pad>*{position:absolute;pointer-events:auto;touch-action:none}
 #stick{left:0;bottom:0;width:46%;height:72%}#ring{position:absolute;width:112px;height:112px;margin:-56px;border-radius:50%;border:2px solid rgba(200,225,255,.35);background:rgba(20,40,80,.28);left:calc(84px + env(safe-area-inset-left));bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -81,7 +82,7 @@ kbd{background:#0b1733;border:1px solid var(--line);border-radius:6px;padding:1p
 <div class="row" id="hostadd" style="margin-top:8px"><button class="quiet" id="bbot">Add a bot</button><button class="quiet" id="bcouch">Add a player on this device</button></div>
 <div id="opts"><h3>Game</h3><div class="pick" id="modes"></div><h3 id="lvh">Level</h3><div class="pick bio" id="biomes" style="margin-bottom:8px"></div><div class="pick lv" id="levels"></div><h3>Frost creatures</h3><div class="pick" id="diffs"></div><div id="teamrow"><h3>Sides</h3><div class="pick" id="teams"></div></div></div>
 <p id="wait" class="dim" style="font-size:16px"></p>
-<div class="row" style="margin-top:18px"><button class="quiet" id="bleave" style="flex:0 0 auto">Leave</button><button class="go" id="bstart">Start</button></div></div></div>
+<div class="row foot" style="margin-top:8px"><button class="quiet" id="bleave" style="flex:0 0 auto">Leave</button><button class="go" id="bstart">Start</button></div></div></div>
 
 <div class="menu" id="end" hidden><div class="card"><h2 id="endt"></h2><div id="endb"></div><div class="row"><button class="quiet" id="elob">Change game</button><button id="eagain">Play again</button><button class="go" id="enext">Next level</button></div><p class="dim" id="endw"></p></div></div>
 <div class="menu" id="pause" hidden><div class="card"><h2 id="pt">Menu</h2><div class="row" style="flex-direction:column"><button class="go" id="presume">Back to the game</button><button id="prestart">Restart this level</button><button id="plobby">Change game</button><div class="row"><button class="quiet snd"></button><button class="quiet mus"></button></div><button class="quiet" id="phow">How to play</button><button class="quiet" id="pleave">Leave</button></div></div></div>

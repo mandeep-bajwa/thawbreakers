@@ -2,7 +2,7 @@
 const W = 28, H = 16, T = 60;
 const AIR = 0, ICE = 1, ROCK = 2, LAD = 3, ROPE = 4, FAKE = 5, BRIT = 6, EXIT = 7, THORN = 8, BELTL = 9, BELTR = 10, VENT = 11, PORT = 12, GATE = 13;
 const B = { L: 1, R: 2, U: 4, D: 8, DL: 16, DR: 32, USE: 64, OUT: 128 };
-const HOLE_T = 380, DIG_LOCK = 9, FALL = 6;
+const EXIT_T = 45 * 60, HOLE_T = 380, DIG_LOCK = 9, FALL = 6;
 const ix = (x, y) => y * W + x;
 
 function parseLevel(rows) {
@@ -175,9 +175,12 @@ function mkWorld(level, o) {
   w.total = L.embers.length;
   w.key = true; w.safe = reachable(w, L.spawns[0], 2); w.key = !L.items.some(a => a.k === 'k');
   if (vs) for (let i = 0; i < W * H; i++) if (w.g[i] === EXIT) w.g[i] = AIR;
+  // give everyone a spot of their own beside the start
+  const starts = L.spawns.slice(), clear = c => w.safe[c] && w.g[c] === AIR && !w.emb[c] && !starts.includes(c) && !w.items.some(a => a.i === c) && navSolid(w, c % W, ((c / W) | 0) + 1, 0) && (w.g[c + W] === ICE || w.g[c + W] === ROCK);
+  for (let k = 0; starts.length < o.players.length && k < 40; k++) { const s = L.spawns[k % L.spawns.length], ring = 1 + ((k / L.spawns.length / 2) | 0), d = ((k / L.spawns.length) | 0) % 2 ? -ring : ring, x = s % W + d; if (x >= 0 && x < W && clear(s + d)) starts.push(s + d); }
   o.players.forEach((q, n) => {
     const p = { id: q.id, slot: q.slot, bot: !!q.bot, score: 0, got: 0, traps: 0, falls: 0, frost: 0, item: '', st: 1, sh: 150, wait: 0 };
-    resetBody(p, L.spawns[n % L.spawns.length]); p.home = L.spawns[n % L.spawns.length]; w.P.push(p);
+    p.home = starts[n % starts.length]; resetBody(p, p.home); w.P.push(p);
   });
   if (o.mode === 'frost') {
     const n = w.P.length >= 5 ? 2 : 1, pool = w.P.slice();
@@ -504,7 +507,8 @@ function stepWorld(w, input) { // input(p) => array of input bitmasks to apply t
     } else {
       for (const p of w.P) if (p.st === 1 && cellOf(p) < W && w.g[cellOf(p)] === EXIT && p.y <= 6) { p.st = 2; emit(w, 'w', p.x, p.y, p.slot); }
       const out = w.P.filter(p => p.st === 2).length, humansLeft = w.P.some(p => p.st !== 2 && !p.bot);
-      if (out) { w.exitT++; if (out === w.P.length || !humansLeft || w.exitT > 15 * 60) w.over = { win: 1, t: w.t }; }
+      if (out) { w.exitT++; const noneComing = w.hearts <= 0 && w.P.every(p => p.st !== 1); // whoever is left has no hearts to return with
+        if (out === w.P.length || !humansLeft || noneComing || w.exitT > EXIT_T) w.over = { win: 1, t: w.t }; }
     }
     if (!w.over && w.hearts <= 0 && !w.P.some(p => p.st === 1 || p.st === 2)) w.over = { win: 0, t: w.t };
   } else {

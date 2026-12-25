@@ -53,7 +53,7 @@ const Draw = (() => {
       if (hard(t)) {
         g.fillStyle = th.rock; g.fillRect(x, y, s + 0.6, s + 0.6); g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.moveTo(x + s * 0.1, y + s * 0.45); g.lineTo(x + s * (0.4 + hash(i) * 0.3), y + s * 0.3); g.lineTo(x + s * 0.8, y + s * 0.62); g.lineTo(x + s * 0.4, y + s * 0.85); g.fill();
         g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x, y + s * 0.9, s + 0.6, s * 0.1);
-        if (t === ROCK && (i < W || (w.g[i - W] !== ROCK && w.g[i - W] !== ICE))) { g.fillStyle = th.cap; g.beginPath(); g.moveTo(x, y); g.lineTo(x + s + 0.5, y); g.lineTo(x + s + 0.5, y + s * 0.13); g.quadraticCurveTo(x + s * 0.6, y + s * (0.2 + hash(i) * 0.14), x, y + s * 0.12); g.fill(); }
+        if (t === ROCK && (i < W || (!hard(w.g[i - W]) && w.g[i - W] !== ICE && w.g[i - W] !== BRIT))) { g.fillStyle = th.cap; g.beginPath(); g.moveTo(x, y); g.lineTo(x + s + 0.5, y); g.lineTo(x + s + 0.5, y + s * 0.13); g.quadraticCurveTo(x + s * 0.6, y + s * (0.2 + hash(i) * 0.14), x, y + s * 0.12); g.fill(); }
       } else if (t === LAD) ladder(g, x, y, s, th.wood, th.dark);
       else if (t === ROPE) {
         g.strokeStyle = th.rope; g.lineWidth = s * 0.07; g.beginPath(); g.moveTo(x, y + s * 0.13); g.lineTo(x + s + 0.5, y + s * 0.13); g.stroke();
@@ -213,7 +213,8 @@ const Draw = (() => {
     for (let n = parts.length - 1; n >= 0; n--) { const p = parts[n]; p[0] += p[2]; p[1] += p[3]; p[3] += p[8]; p[4] -= p[5]; if (p[4] <= 0) { parts.splice(n, 1); continue; } c.globalAlpha = p[4]; c.fillStyle = p[6]; c.fillRect(p[0] * s, p[1] * s, p[7] * s, p[7] * s); } c.globalAlpha = 1;
     // name tags
     c.font = `700 ${Math.max(10 * dpr, s * 0.34)}px ui-rounded, system-ui, sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round';
-    for (const p of V.P) if (p.st === 1 && p.name && V.P.length > 1) { const x = Math.min(cv.width - s, Math.max(s, (p.rx / T + 0.5) * s)), y = Math.max(s * 0.4, (p.ry / T - 0.1) * s); c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(4,10,28,.85)'; c.strokeText(p.name, x, y); c.fillStyle = p.frost ? '#cdf3ff' : COL[p.slot % 6]; c.fillText(p.name, x, y); if (p.slot === me) { c.beginPath(); c.moveTo(x - s * 0.13, y - s * 0.58); c.lineTo(x + s * 0.13, y - s * 0.58); c.lineTo(x, y - s * 0.38); c.fill(); } }
+    const tags = [], fs = Math.max(10 * dpr, s * 0.34);
+    for (const p of V.P) if (p.st === 1 && p.name && V.P.length > 1) { const tw = c.measureText(p.name).width, x = Math.min(cv.width - s, Math.max(s, (p.rx / T + 0.5) * s)), y0 = Math.max(s * 0.4, (p.ry / T - 0.1) * s); let y = y0; for (let k = 0; k < 6; k++) { const hit = tags.find(q => Math.abs(q[0] - x) < (q[2] + tw) / 2 + fs * 0.2 && Math.abs(q[1] - y) < fs); if (!hit) break; y = hit[1] - fs * 1.05; } tags.push([x, y, tw]); c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(4,10,28,.85)'; c.strokeText(p.name, x, y); c.fillStyle = p.frost ? '#cdf3ff' : COL[p.slot % 6]; c.fillText(p.name, x, y); if (p.slot === me) { c.beginPath(); c.moveTo(x - s * 0.13, y - s * 0.58); c.lineTo(x + s * 0.13, y - s * 0.58); c.lineTo(x, y - s * 0.38); c.fill(); } }
   }
   return { init, size, frame, add, icon, portrait, bump: v => { shake = Math.max(shake, v); }, reset: () => { parts = []; key = ''; }, get cw() { return cw; } };
 })();

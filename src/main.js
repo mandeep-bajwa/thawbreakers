@@ -202,14 +202,14 @@ const pack = (o, f) => f.map(k => typeof o[k] === 'number' ? Math.round(o[k] * 1
 function snapshot() {
   const hl = []; for (let i = 0; i < W * H; i++) if (w.hole[i]) hl.push(i, w.hole[i]);
   const br = []; for (let i = 0; i < W * H; i++) if (w.brit[i]) br.push(i, w.brit[i]);
-  const s = { k: 's', u: meta.seed, t: w.t, pre: w.pre, left: w.left, h: w.hearts, o: w.open ? 1 : 0, fz: w.freeze, hl, br, P: w.P.map(p => pack(p, PF)), F: w.F.map(p => pack(p, FF)), ev: evq, pz: paused ? 1 : 0, over: w.over, ky: w.key ? 1 : 0, cl: w.clouds, dc: w.decoy, sn: w.snares }; evq = [];
+  const s = { k: 's', u: meta.seed, t: w.t, pre: w.pre, left: w.left, h: w.hearts, o: w.open ? 1 : 0, fz: w.freeze, hl, br, P: w.P.map(p => pack(p, PF)), F: w.F.map(p => pack(p, FF)), ev: evq, pz: paused ? 1 : 0, over: w.over, ky: w.key ? 1 : 0, cl: w.clouds, xt: w.exitT, dc: w.decoy, sn: w.snares }; evq = [];
   const full = () => { const e = []; for (let i = 0; i < W * H; i++) if (w.emb[i]) e.push(i); return { em: e, it: w.items, bu: w.burn }; };
   const ch = sentVer !== w.ver, f = ch || [...conns.values()].some(c => c.full) ? full() : null; sentVer = w.ver;
   for (const [id, c] of conns) { const p = w.P.find(q => q.id === id); if (c.dataChannel && c.dataChannel.bufferedAmount > 200000) { c.full = 1; continue; } tx(c, { ...s, a: p ? p.ack : 0, ...(ch || c.full ? f : {}) }); c.full = 0; }
 }
 function gotSnap(s) {
   if (s.u !== meta.seed) return; const me = w.P.find(p => p.slot === mySlot), ox = me ? me.x + err[0] : 0, oy = me ? me.y + err[1] : 0;
-  w.pre = s.pre; w.t = s.t; w.left = s.left; w.hearts = s.h; w.open = !!s.o; w.freeze = s.fz; w.key = !!s.ky; w.clouds = s.cl; w.decoy = s.dc; w.snares = s.sn; paused = !!s.pz;
+  w.pre = s.pre; w.t = s.t; w.left = s.left; w.hearts = s.h; w.open = !!s.o; w.freeze = s.fz; w.key = !!s.ky; w.exitT = s.xt || 0; w.clouds = s.cl; w.decoy = s.dc; w.snares = s.sn; paused = !!s.pz;
   w.hole.fill(0); for (let i = 0; i < s.hl.length; i += 2) w.hole[s.hl[i]] = s.hl[i + 1]; w.brit.fill(0); for (let i = 0; i < s.br.length; i += 2) w.brit[s.br[i]] = s.br[i + 1];
   if (s.em) { w.emb.fill(0); for (const i of s.em) w.emb[i] = 1; w.items = s.it; for (const i of s.bu) w.g[i] = AIR; }
   const P = s.P.map(a => unpack({}, a, PF)), F = s.F.map(a => unpack({}, a, FF)); buf.push({ t: s.t, P, F }); if (buf.length > 40) buf.shift(); if (Math.abs(playT - (s.t - 6)) > 24) playT = s.t - 6;
@@ -247,7 +247,7 @@ function hud() {
   const me = w.P.find(p => p.slot === mySlot); let n = 0; for (let i = 0; i < W * H; i++) n += w.emb[i]; const held = w.F.reduce((a, f) => a + (f.has ? 1 : 0), 0); n += held;
   if (w.mode === 'coop' && !w.open && !w.over && held && n === held && w.told !== 2) { w.told = 2; toast(`${held === 1 ? 'A creature has the last ember' : 'Creatures have the last embers'}. Melt the ice in front of it so it falls in, then grab the ember above the hole.`, 9000); }
   else if (w.mode === 'coop' && held && !w.told && !carryTold) { w.told = 1; carryTold = true; toast('A creature picked up an ember. Trap it in a hole to make it drop it.', 6000); }
-  const st = w.mode === 'coop' ? `\u2665 ${w.hearts}   ${w.open ? 'Climb out!' : n + ' ember' + (n === 1 ? '' : 's') + ' left' + (held ? ` (${held} carried)` : '') + (w.key ? '' : ', find the key')}   ${mmss(Math.max(0, w.t - 150))}` : mmss(w.left);
+  const st = w.mode === 'coop' ? `\u2665 ${w.hearts}   ${w.open ? 'Climb out!' + (w.exitT ? ` ${mmss(EXIT_T - w.exitT)} left` : '') : n + ' ember' + (n === 1 ? '' : 's') + ' left' + (held ? ` (${held} carried)` : '') + (w.key ? '' : ', find the key')}   ${mmss(Math.max(0, w.t - 150))}` : mmss(w.left);
   const it = me && me.item, tm = w.teams ? [0, 1].map(t => w.P.filter(p => p.slot % 2 === t).reduce((a, p) => a + p.score, 0)) : null;
   const k = st + it + (w.mode === 'coop' && w.P.length < 2 ? '' : w.P.map(p => p.score + ',' + p.frost + p.st + p.name).join()) + (role === 'client' ? rtt > 250 : ''); if (k === hudKey) return; hudKey = k;
   $('stat').textContent = st + (it ? '   Item: ' + ({ b: 'flare', z: 'bell', w: 'boots', s: 'glass dome', m: 'magnet', d: 'decoy', t: 'snare' })[it] : '') + (role === 'client' && rtt > 250 ? '   Slow connection' : '');
@@ -318,7 +318,9 @@ setInterval(() => {
   if (role === 'host') for (const c of [...conns.values()]) if (c.seen && Date.now() - c.seen > 12000) { hostLost(c); try { c.close(); } catch (e) {} }
 }, 2000);
 function startDemo() { const a = ARENAS[(Math.random() * ARENAS.length) | 0]; theme = (Math.random() * 5) | 0; demo = mkWorld(a, { mode: 'rush', diff: 'normal', seed: (Math.random() * 1e9) | 0, players: [0, 1, 2, 3].map(i => ({ id: i, slot: i, bot: 1 })) }); demo.pre = 0; demo.uid = ++uid; }
-function layout() { const r = $('stage').getBoundingClientRect(); Draw.size(r.width, r.height); }
+function layout() {
+  const z = Math.max(1, Math.min(2.6, innerWidth / 1400, innerHeight / 760)); document.documentElement.style.setProperty('--z', z.toFixed(2)); document.documentElement.style.setProperty('--zw', Math.max(1, Math.min(z, innerHeight / 900)).toFixed(2)); // bigger text on big screens
+ const r = $('stage').getBoundingClientRect(); Draw.size(r.width, r.height); }
 
 // ---------- buttons ----------
 $('bhost').onclick = () => host(); $('bsolo').onclick = () => startLocal('solo'); $('bjoin').onclick = () => join($('code').value); $('bstart').onclick = begin; $('bleave').onclick = () => leave(); $('bbot').onclick = () => { addBot(); sync(); };

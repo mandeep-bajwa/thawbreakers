@@ -24,9 +24,9 @@ button:hover{filter:brightness(1.13)}button:active{transform:translateY(1px)}but
 #stat{white-space:pre!important}#hud .sp{flex:1;background:none}#scores{display:flex;gap:10px;flex-wrap:wrap;white-space:normal!important}
 #scores span i,.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:0}
 #hud button{pointer-events:auto;min-height:36px;padding:4px 12px;font-size:14px;background:rgba(36,64,122,.9)}
-#big{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:clamp(28px,7vw,64px);font-weight:900;pointer-events:none;text-shadow:0 3px 0 #071026,0 0 24px #071026}
-#big small{display:block;font-size:clamp(14px,2.4vw,20px);font-weight:600;color:#dce9ff;margin-top:6px;padding:0 24px}
-#toast{position:absolute;left:0;right:0;top:calc(52px + env(safe-area-inset-top));text-align:center;pointer-events:none}
+#big{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:clamp(28px,min(7vw,9vh),150px);font-weight:900;pointer-events:none;text-shadow:0 3px 0 #071026,0 0 24px #071026}
+#big small{display:block;font-size:clamp(14px,min(2.4vw,3vh),46px);font-weight:600;color:#dce9ff;margin-top:6px;padding:0 24px}
+#toast{position:absolute;left:0;right:0;top:calc(52px*var(--z,1) + env(safe-area-inset-top));text-align:center;pointer-events:none}
 #toast div{display:inline-block;background:rgba(7,16,38,.85);border-radius:10px;padding:5px 12px;margin:2px;font-size:14px;font-weight:600}
 .menu{position:absolute;inset:0;overflow:auto;display:flex;background:rgba(6,13,33,.66);padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));touch-action:pan-y}
 .card{margin:auto;width:min(560px,100%);background:var(--pane);border:1.5px solid var(--line);border-radius:20px;padding:20px}
@@ -48,6 +48,7 @@ input{background:#0b1733;border:1.5px solid var(--line);border-radius:12px;paddi
 .codebox{font-size:34px;font-weight:900;letter-spacing:.16em;color:var(--warm);-webkit-user-select:text;user-select:text}
 table{width:100%;border-collapse:collapse;margin:10px 0;font-variant-numeric:tabular-nums}td,th{padding:7px 6px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}th{font-size:13px;color:var(--dim)}
 kbd{background:#0b1733;border:1px solid var(--line);border-radius:6px;padding:1px 7px;font:700 13px ui-monospace,monospace}
+#hud>*,#toast div,.card{zoom:var(--z,1)}.card.wide{zoom:var(--zw,1)}#lobby .foot{position:sticky;bottom:calc(-1*env(safe-area-inset-bottom));background:var(--pane);padding:12px 0;margin-bottom:-12px}
 [hidden]{display:none!important}
 #pad{position:absolute;inset:0;pointer-events:none;touch-action:none}#pad>*{position:absolute;pointer-events:auto;touch-action:none}
 #stick{left:0;bottom:0;width:46%;height:72%}#ring{position:absolute;width:112px;height:112px;margin:-56px;border-radius:50%;border:2px solid rgba(200,225,255,.35);background:rgba(20,40,80,.28);left:calc(84px + env(safe-area-inset-left));bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -81,7 +82,7 @@ kbd{background:#0b1733;border:1px solid var(--line);border-radius:6px;padding:1p
 <div class="row" id="hostadd" style="margin-top:8px"><button class="quiet" id="bbot">Add a bot</button><button class="quiet" id="bcouch">Add a player on this device</button></div>
 <div id="opts"><h3>Game</h3><div class="pick" id="modes"></div><h3 id="lvh">Level</h3><div class="pick bio" id="biomes" style="margin-bottom:8px"></div><div class="pick lv" id="levels"></div><h3>Frost creatures</h3><div class="pick" id="diffs"></div><div id="teamrow"><h3>Sides</h3><div class="pick" id="teams"></div></div></div>
 <p id="wait" class="dim" style="font-size:16px"></p>
-<div class="row" style="margin-top:18px"><button class="quiet" id="bleave" style="flex:0 0 auto">Leave</button><button class="go" id="bstart">Start</button></div></div></div>
+<div class="row foot" style="margin-top:8px"><button class="quiet" id="bleave" style="flex:0 0 auto">Leave</button><button class="go" id="bstart">Start</button></div></div></div>
 
 <div class="menu" id="end" hidden><div class="card"><h2 id="endt"></h2><div id="endb"></div><div class="row"><button class="quiet" id="elob">Change game</button><button id="eagain">Play again</button><button class="go" id="enext">Next level</button></div><p class="dim" id="endw"></p></div></div>
 <div class="menu" id="pause" hidden><div class="card"><h2 id="pt">Menu</h2><div class="row" style="flex-direction:column"><button class="go" id="presume">Back to the game</button><button id="prestart">Restart this level</button><button id="plobby">Change game</button><div class="row"><button class="quiet snd"></button><button class="quiet mus"></button></div><button class="quiet" id="phow">How to play</button><button class="quiet" id="pleave">Leave</button></div></div></div>
@@ -110,7 +111,7 @@ kbd{background:#0b1733;border:1px solid var(--line);border-radius:6px;padding:1p
 const W = 28, H = 16, T = 60;
 const AIR = 0, ICE = 1, ROCK = 2, LAD = 3, ROPE = 4, FAKE = 5, BRIT = 6, EXIT = 7, THORN = 8, BELTL = 9, BELTR = 10, VENT = 11, PORT = 12, GATE = 13;
 const B = { L: 1, R: 2, U: 4, D: 8, DL: 16, DR: 32, USE: 64, OUT: 128 };
-const HOLE_T = 380, DIG_LOCK = 9, FALL = 6;
+const EXIT_T = 45 * 60, HOLE_T = 380, DIG_LOCK = 9, FALL = 6;
 const ix = (x, y) => y * W + x;
 
 function parseLevel(rows) {
@@ -283,9 +284,12 @@ function mkWorld(level, o) {
   w.total = L.embers.length;
   w.key = true; w.safe = reachable(w, L.spawns[0], 2); w.key = !L.items.some(a => a.k === 'k');
   if (vs) for (let i = 0; i < W * H; i++) if (w.g[i] === EXIT) w.g[i] = AIR;
+  // give everyone a spot of their own beside the start
+  const starts = L.spawns.slice(), clear = c => w.safe[c] && w.g[c] === AIR && !w.emb[c] && !starts.includes(c) && !w.items.some(a => a.i === c) && navSolid(w, c % W, ((c / W) | 0) + 1, 0) && (w.g[c + W] === ICE || w.g[c + W] === ROCK);
+  for (let k = 0; starts.length < o.players.length && k < 40; k++) { const s = L.spawns[k % L.spawns.length], ring = 1 + ((k / L.spawns.length / 2) | 0), d = ((k / L.spawns.length) | 0) % 2 ? -ring : ring, x = s % W + d; if (x >= 0 && x < W && clear(s + d)) starts.push(s + d); }
   o.players.forEach((q, n) => {
     const p = { id: q.id, slot: q.slot, bot: !!q.bot, score: 0, got: 0, traps: 0, falls: 0, frost: 0, item: '', st: 1, sh: 150, wait: 0 };
-    resetBody(p, L.spawns[n % L.spawns.length]); p.home = L.spawns[n % L.spawns.length]; w.P.push(p);
+    p.home = starts[n % starts.length]; resetBody(p, p.home); w.P.push(p);
   });
   if (o.mode === 'frost') {
     const n = w.P.length >= 5 ? 2 : 1, pool = w.P.slice();
@@ -612,7 +616,8 @@ function stepWorld(w, input) { // input(p) => array of input bitmasks to apply t
     } else {
       for (const p of w.P) if (p.st === 1 && cellOf(p) < W && w.g[cellOf(p)] === EXIT && p.y <= 6) { p.st = 2; emit(w, 'w', p.x, p.y, p.slot); }
       const out = w.P.filter(p => p.st === 2).length, humansLeft = w.P.some(p => p.st !== 2 && !p.bot);
-      if (out) { w.exitT++; if (out === w.P.length || !humansLeft || w.exitT > 15 * 60) w.over = { win: 1, t: w.t }; }
+      if (out) { w.exitT++; const noneComing = w.hearts <= 0 && w.P.every(p => p.st !== 1); // whoever is left has no hearts to return with
+        if (out === w.P.length || !humansLeft || noneComing || w.exitT > EXIT_T) w.over = { win: 1, t: w.t }; }
     }
     if (!w.over && w.hearts <= 0 && !w.P.some(p => p.st === 1 || p.st === 2)) w.over = { win: 0, t: w.t };
   } else {
@@ -1914,7 +1919,7 @@ const Draw = (() => {
       if (hard(t)) {
         g.fillStyle = th.rock; g.fillRect(x, y, s + 0.6, s + 0.6); g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.moveTo(x + s * 0.1, y + s * 0.45); g.lineTo(x + s * (0.4 + hash(i) * 0.3), y + s * 0.3); g.lineTo(x + s * 0.8, y + s * 0.62); g.lineTo(x + s * 0.4, y + s * 0.85); g.fill();
         g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x, y + s * 0.9, s + 0.6, s * 0.1);
-        if (t === ROCK && (i < W || (w.g[i - W] !== ROCK && w.g[i - W] !== ICE))) { g.fillStyle = th.cap; g.beginPath(); g.moveTo(x, y); g.lineTo(x + s + 0.5, y); g.lineTo(x + s + 0.5, y + s * 0.13); g.quadraticCurveTo(x + s * 0.6, y + s * (0.2 + hash(i) * 0.14), x, y + s * 0.12); g.fill(); }
+        if (t === ROCK && (i < W || (!hard(w.g[i - W]) && w.g[i - W] !== ICE && w.g[i - W] !== BRIT))) { g.fillStyle = th.cap; g.beginPath(); g.moveTo(x, y); g.lineTo(x + s + 0.5, y); g.lineTo(x + s + 0.5, y + s * 0.13); g.quadraticCurveTo(x + s * 0.6, y + s * (0.2 + hash(i) * 0.14), x, y + s * 0.12); g.fill(); }
       } else if (t === LAD) ladder(g, x, y, s, th.wood, th.dark);
       else if (t === ROPE) {
         g.strokeStyle = th.rope; g.lineWidth = s * 0.07; g.beginPath(); g.moveTo(x, y + s * 0.13); g.lineTo(x + s + 0.5, y + s * 0.13); g.stroke();
@@ -2074,7 +2079,8 @@ const Draw = (() => {
     for (let n = parts.length - 1; n >= 0; n--) { const p = parts[n]; p[0] += p[2]; p[1] += p[3]; p[3] += p[8]; p[4] -= p[5]; if (p[4] <= 0) { parts.splice(n, 1); continue; } c.globalAlpha = p[4]; c.fillStyle = p[6]; c.fillRect(p[0] * s, p[1] * s, p[7] * s, p[7] * s); } c.globalAlpha = 1;
     // name tags
     c.font = `700 ${Math.max(10 * dpr, s * 0.34)}px ui-rounded, system-ui, sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round';
-    for (const p of V.P) if (p.st === 1 && p.name && V.P.length > 1) { const x = Math.min(cv.width - s, Math.max(s, (p.rx / T + 0.5) * s)), y = Math.max(s * 0.4, (p.ry / T - 0.1) * s); c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(4,10,28,.85)'; c.strokeText(p.name, x, y); c.fillStyle = p.frost ? '#cdf3ff' : COL[p.slot % 6]; c.fillText(p.name, x, y); if (p.slot === me) { c.beginPath(); c.moveTo(x - s * 0.13, y - s * 0.58); c.lineTo(x + s * 0.13, y - s * 0.58); c.lineTo(x, y - s * 0.38); c.fill(); } }
+    const tags = [], fs = Math.max(10 * dpr, s * 0.34);
+    for (const p of V.P) if (p.st === 1 && p.name && V.P.length > 1) { const tw = c.measureText(p.name).width, x = Math.min(cv.width - s, Math.max(s, (p.rx / T + 0.5) * s)), y0 = Math.max(s * 0.4, (p.ry / T - 0.1) * s); let y = y0; for (let k = 0; k < 6; k++) { const hit = tags.find(q => Math.abs(q[0] - x) < (q[2] + tw) / 2 + fs * 0.2 && Math.abs(q[1] - y) < fs); if (!hit) break; y = hit[1] - fs * 1.05; } tags.push([x, y, tw]); c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(4,10,28,.85)'; c.strokeText(p.name, x, y); c.fillStyle = p.frost ? '#cdf3ff' : COL[p.slot % 6]; c.fillText(p.name, x, y); if (p.slot === me) { c.beginPath(); c.moveTo(x - s * 0.13, y - s * 0.58); c.lineTo(x + s * 0.13, y - s * 0.58); c.lineTo(x, y - s * 0.38); c.fill(); } }
   }
   return { init, size, frame, add, icon, portrait, bump: v => { shake = Math.max(shake, v); }, reset: () => { parts = []; key = ''; }, get cw() { return cw; } };
 })();
@@ -2283,14 +2289,14 @@ const pack = (o, f) => f.map(k => typeof o[k] === 'number' ? Math.round(o[k] * 1
 function snapshot() {
   const hl = []; for (let i = 0; i < W * H; i++) if (w.hole[i]) hl.push(i, w.hole[i]);
   const br = []; for (let i = 0; i < W * H; i++) if (w.brit[i]) br.push(i, w.brit[i]);
-  const s = { k: 's', u: meta.seed, t: w.t, pre: w.pre, left: w.left, h: w.hearts, o: w.open ? 1 : 0, fz: w.freeze, hl, br, P: w.P.map(p => pack(p, PF)), F: w.F.map(p => pack(p, FF)), ev: evq, pz: paused ? 1 : 0, over: w.over, ky: w.key ? 1 : 0, cl: w.clouds, dc: w.decoy, sn: w.snares }; evq = [];
+  const s = { k: 's', u: meta.seed, t: w.t, pre: w.pre, left: w.left, h: w.hearts, o: w.open ? 1 : 0, fz: w.freeze, hl, br, P: w.P.map(p => pack(p, PF)), F: w.F.map(p => pack(p, FF)), ev: evq, pz: paused ? 1 : 0, over: w.over, ky: w.key ? 1 : 0, cl: w.clouds, xt: w.exitT, dc: w.decoy, sn: w.snares }; evq = [];
   const full = () => { const e = []; for (let i = 0; i < W * H; i++) if (w.emb[i]) e.push(i); return { em: e, it: w.items, bu: w.burn }; };
   const ch = sentVer !== w.ver, f = ch || [...conns.values()].some(c => c.full) ? full() : null; sentVer = w.ver;
   for (const [id, c] of conns) { const p = w.P.find(q => q.id === id); if (c.dataChannel && c.dataChannel.bufferedAmount > 200000) { c.full = 1; continue; } tx(c, { ...s, a: p ? p.ack : 0, ...(ch || c.full ? f : {}) }); c.full = 0; }
 }
 function gotSnap(s) {
   if (s.u !== meta.seed) return; const me = w.P.find(p => p.slot === mySlot), ox = me ? me.x + err[0] : 0, oy = me ? me.y + err[1] : 0;
-  w.pre = s.pre; w.t = s.t; w.left = s.left; w.hearts = s.h; w.open = !!s.o; w.freeze = s.fz; w.key = !!s.ky; w.clouds = s.cl; w.decoy = s.dc; w.snares = s.sn; paused = !!s.pz;
+  w.pre = s.pre; w.t = s.t; w.left = s.left; w.hearts = s.h; w.open = !!s.o; w.freeze = s.fz; w.key = !!s.ky; w.exitT = s.xt || 0; w.clouds = s.cl; w.decoy = s.dc; w.snares = s.sn; paused = !!s.pz;
   w.hole.fill(0); for (let i = 0; i < s.hl.length; i += 2) w.hole[s.hl[i]] = s.hl[i + 1]; w.brit.fill(0); for (let i = 0; i < s.br.length; i += 2) w.brit[s.br[i]] = s.br[i + 1];
   if (s.em) { w.emb.fill(0); for (const i of s.em) w.emb[i] = 1; w.items = s.it; for (const i of s.bu) w.g[i] = AIR; }
   const P = s.P.map(a => unpack({}, a, PF)), F = s.F.map(a => unpack({}, a, FF)); buf.push({ t: s.t, P, F }); if (buf.length > 40) buf.shift(); if (Math.abs(playT - (s.t - 6)) > 24) playT = s.t - 6;
@@ -2328,7 +2334,7 @@ function hud() {
   const me = w.P.find(p => p.slot === mySlot); let n = 0; for (let i = 0; i < W * H; i++) n += w.emb[i]; const held = w.F.reduce((a, f) => a + (f.has ? 1 : 0), 0); n += held;
   if (w.mode === 'coop' && !w.open && !w.over && held && n === held && w.told !== 2) { w.told = 2; toast(`${held === 1 ? 'A creature has the last ember' : 'Creatures have the last embers'}. Melt the ice in front of it so it falls in, then grab the ember above the hole.`, 9000); }
   else if (w.mode === 'coop' && held && !w.told && !carryTold) { w.told = 1; carryTold = true; toast('A creature picked up an ember. Trap it in a hole to make it drop it.', 6000); }
-  const st = w.mode === 'coop' ? `\u2665 ${w.hearts}   ${w.open ? 'Climb out!' : n + ' ember' + (n === 1 ? '' : 's') + ' left' + (held ? ` (${held} carried)` : '') + (w.key ? '' : ', find the key')}   ${mmss(Math.max(0, w.t - 150))}` : mmss(w.left);
+  const st = w.mode === 'coop' ? `\u2665 ${w.hearts}   ${w.open ? 'Climb out!' + (w.exitT ? ` ${mmss(EXIT_T - w.exitT)} left` : '') : n + ' ember' + (n === 1 ? '' : 's') + ' left' + (held ? ` (${held} carried)` : '') + (w.key ? '' : ', find the key')}   ${mmss(Math.max(0, w.t - 150))}` : mmss(w.left);
   const it = me && me.item, tm = w.teams ? [0, 1].map(t => w.P.filter(p => p.slot % 2 === t).reduce((a, p) => a + p.score, 0)) : null;
   const k = st + it + (w.mode === 'coop' && w.P.length < 2 ? '' : w.P.map(p => p.score + ',' + p.frost + p.st + p.name).join()) + (role === 'client' ? rtt > 250 : ''); if (k === hudKey) return; hudKey = k;
   $('stat').textContent = st + (it ? '   Item: ' + ({ b: 'flare', z: 'bell', w: 'boots', s: 'glass dome', m: 'magnet', d: 'decoy', t: 'snare' })[it] : '') + (role === 'client' && rtt > 250 ? '   Slow connection' : '');
@@ -2399,7 +2405,9 @@ setInterval(() => {
   if (role === 'host') for (const c of [...conns.values()]) if (c.seen && Date.now() - c.seen > 12000) { hostLost(c); try { c.close(); } catch (e) {} }
 }, 2000);
 function startDemo() { const a = ARENAS[(Math.random() * ARENAS.length) | 0]; theme = (Math.random() * 5) | 0; demo = mkWorld(a, { mode: 'rush', diff: 'normal', seed: (Math.random() * 1e9) | 0, players: [0, 1, 2, 3].map(i => ({ id: i, slot: i, bot: 1 })) }); demo.pre = 0; demo.uid = ++uid; }
-function layout() { const r = $('stage').getBoundingClientRect(); Draw.size(r.width, r.height); }
+function layout() {
+  const z = Math.max(1, Math.min(2.6, innerWidth / 1400, innerHeight / 760)); document.documentElement.style.setProperty('--z', z.toFixed(2)); document.documentElement.style.setProperty('--zw', Math.max(1, Math.min(z, innerHeight / 900)).toFixed(2)); // bigger text on big screens
+ const r = $('stage').getBoundingClientRect(); Draw.size(r.width, r.height); }
 
 // ---------- buttons ----------
 $('bhost').onclick = () => host(); $('bsolo').onclick = () => startLocal('solo'); $('bjoin').onclick = () => join($('code').value); $('bstart').onclick = begin; $('bleave').onclick = () => leave(); $('bbot').onclick = () => { addBot(); sync(); };
