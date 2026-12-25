@@ -17,16 +17,26 @@ const EXTRA = { KeyZ: 16, KeyX: 32, KeyC: 64, Space: 64, KeyR: 128 };
 const typing = () => /INPUT|SELECT/.test((document.activeElement || {}).tagName || '');
 addEventListener('keydown', e => {
   if (typing()) { if (e.key === 'Enter') { if (document.activeElement.id === 'code') $('bjoin').click(); else document.activeElement.blur(); } return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) { keys.clear(); return; }
   Snd.init(); if (e.code === 'Escape' && inGame()) { togglePause(); return; }
   if (!inGame() || !$('pause').hidden || !$('end').hidden || !$('how').hidden) return;
   if (SETS[0][e.code] || SETS[1][e.code] || EXTRA[e.code]) { e.preventDefault(); if (!e.repeat) { keys.add(e.code); latch.add(e.code); order[e.code] = ++ko; } }
 });
-addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); touch = 0; });
+let dropTouch = () => {};
+const releaseAll = () => { keys.clear(); latch.clear(); dropTouch(); };
+// while Cmd or the Windows key is down, browsers can swallow key-up events, so let go of everything
+addEventListener('keyup', e => { keys.delete(e.code); if (/^(Meta|OS)/.test(e.code)) keys.clear(); });
+addEventListener('blur', releaseAll); addEventListener('pagehide', releaseAll); document.addEventListener('visibilitychange', releaseAll);
+const padOk = {};
 function readPad(i) {
   const l = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [], g = l[i]; if (!g) return 0;
-  const a = g.axes, b = n => g.buttons[n] && g.buttons[n].pressed; let r = 0;
-  if (a[0] < -0.45 || b(14)) r |= 1; if (a[0] > 0.45 || b(15)) r |= 2; if (a[1] < -0.5 || b(12)) r |= 4; if (a[1] > 0.5 || b(13)) r |= 8;
-  if (b(4) || b(6) || b(2)) r |= 16; if (b(5) || b(7) || b(1)) r |= 32; if (b(0)) r |= 64; if (b(8)) r |= 128; return r;
+  const a = g.axes, ok = padOk[g.id + '|' + g.index] = padOk[g.id + '|' + g.index] || {}; let r = 0;
+  // some devices report a stick or button pushed while nobody touches it: ignore each one until it has been seen at rest
+  const b = n => { const q = g.buttons[n], on = !!(q && q.pressed); if (!on) ok['b' + n] = 1; return on && ok['b' + n]; };
+  const ax = n => { const v = a[n] || 0; if (Math.abs(v) < 0.25) ok['a' + n] = 1; return ok['a' + n] ? v : 0; };
+  const x = ax(0), y = ax(1);
+  if (x < -0.5 || b(14)) r |= 1; if (x > 0.5 || b(15)) r |= 2; if (y < -0.5 || b(12)) r |= 4; if (y > 0.5 || b(13)) r |= 8;
+  if ([b(4), b(6), b(2)].some(Boolean)) r |= 16; if ([b(5), b(7), b(1)].some(Boolean)) r |= 32; if (b(0)) r |= 64; if (b(8)) r |= 128; return r;
 }
 let auto = null; // test runs only
 function readInput(n, couch) { // n = 0 or 1 on this device
@@ -36,7 +46,7 @@ function readInput(n, couch) { // n = 0 or 1 on this device
   if ((b & 3) === 3) b &= lr[0] > lr[1] ? ~2 : ~1;
   if (n === 0) { b |= touch | tlatch; tlatch = 0; }
   const pads = couch ? readPad(navigator.getGamepads && [...navigator.getGamepads()].filter(Boolean).length > 1 ? n : 1 - n) : readPad(0);
-  return b | pads;
+  return b | ((b & 15) ? pads & ~15 : pads); // keys and touch win over a controller's direction
 }
 // touch
 const isTouch = matchMedia('(pointer: coarse)').matches; if (isTouch) document.body.classList.add('touch');
@@ -44,9 +54,14 @@ const isTouch = matchMedia('(pointer: coarse)').matches; if (isTouch) document.b
   const st = $('stick'), ring = $('ring'), nub = ring.firstElementChild; let id = null, ox = 0, oy = 0;
   const mv = e => { let dx = e.clientX - ox, dy = e.clientY - oy; const d = Math.hypot(dx, dy); if (d > 46) { ox += dx * (1 - 46 / d); oy += dy * (1 - 46 / d); dx *= 46 / d; dy *= 46 / d; place(); } nub.style.transform = `translate(${dx}px,${dy}px)`; touch &= ~15; if (d > 13) { if (Math.abs(dx) > Math.abs(dy) * 0.5) touch |= dx < 0 ? 1 : 2; if (Math.abs(dy) > Math.abs(dx) * 0.8) touch |= dy < 0 ? 4 : 8; } };
   const place = () => { const r = st.getBoundingClientRect(); ring.style.left = ox - r.left + 'px'; ring.style.bottom = r.bottom - oy + 'px'; };
-  st.addEventListener('pointerdown', e => { if (id !== null) return; id = e.pointerId; try { st.setPointerCapture(id); } catch (x) {} ox = e.clientX; oy = e.clientY; place(); mv(e); Snd.init(); e.preventDefault(); });
-  st.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
-  const end = e => { if (e.pointerId !== id) return; id = null; touch &= ~15; nub.style.transform = ''; ring.style.left = ''; ring.style.bottom = ''; }; for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) st.addEventListener(k, end);
+  st.addEventListener('pointerdown', e => { id = e.pointerId; touch &= ~15; try { st.setPointerCapture(id); } catch (x) {} ox = e.clientX; oy = e.clientY; place(); mv(e); Snd.init(); e.preventDefault(); });
+  st.addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (e.pointerType === 'mouse' && !e.buttons) end(e); else mv(e); });
+  function end(e) { if (e && e.pointerId !== id) return; id = null; touch &= ~15; nub.style.transform = ''; ring.style.left = ''; ring.style.bottom = ''; }
+  dropTouch = () => { end(); touch = 0; tlatch = 0; for (const q of ['bl', 'br', 'bu']) $(q).classList.remove('dn'); };
+  // phones sometimes lose the finger-up event, so check which fingers are really still down
+  const recount = e => { const on = [...e.touches].map(t => t.target); if (id !== null && !on.includes(st)) end(); for (const [q, bit] of [['bl', 16], ['br', 32], ['bu', 64]]) if (!on.includes($(q))) { touch &= ~bit; $(q).classList.remove('dn'); } };
+  for (const k of ['touchend', 'touchcancel']) document.addEventListener(k, recount, { capture: true, passive: true });
+  for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) st.addEventListener(k, end);
   for (const [q, bit] of [['bl', 16], ['br', 32], ['bu', 64]]) { const el = $(q); el.addEventListener('pointerdown', e => { touch |= bit; tlatch |= bit; el.classList.add('dn'); Snd.init(); e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(k, () => { touch &= ~bit; el.classList.remove('dn'); }); }
   document.addEventListener('touchmove', e => { if (inGame() && !e.target.closest('.menu')) e.preventDefault(); }, { passive: false }); document.addEventListener('contextmenu', e => { if (!typing()) e.preventDefault(); }); document.addEventListener('dblclick', e => e.preventDefault());
 })();
@@ -73,7 +88,7 @@ function begin() {
 function setWorld(m) {
   w = mkWorld({ rows: m.rows }, m); w.uid = ++uid; theme = m.theme; demo = null; acc = 0; seq = 0; pend = []; buf = []; err = [0, 0]; outq = []; sentVer = 0; playT = 0;
   for (const p of w.P) { const q = m.players.find(a => a.slot === p.slot); p.name = q ? q.name : ''; p.q = []; p.ack = 0; p.starve = 0; p.seen = 0; }
-  Draw.reset(); Snd.song(m.seed); show(''); $('hud').hidden = false; $('pad').hidden = !isTouch; layout(); lastBeep = 9; big(m.name, m.mode === 'coop' ? m.hint : MODES[m.mode][1]); hudKey = ''; $('toast').textContent = ''; touch = 0; keys.clear();
+  Draw.reset(); Snd.song(m.seed); show(''); $('hud').hidden = false; $('pad').hidden = !isTouch; layout(); lastBeep = 9; big(m.name, m.mode === 'coop' ? m.hint : MODES[m.mode][1]); hudKey = ''; $('toast').textContent = ''; releaseAll();
   try { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
 }
 function addBot() { const s = freeSlot(); if (s >= 0) lob.players.push({ id: 'bot' + s, slot: s, name: BOTS[s], bot: true, on: true }); }
@@ -242,7 +257,7 @@ function finish() {
   }, 1300);
 }
 function togglePause() {
-  if (!inGame() || !$('end').hidden) return; const open = $('pause').hidden; keys.clear(); touch = 0; if (open) { show('pause'); const h = role !== 'client'; $('pt').textContent = h ? 'Paused' : 'Menu'; $('prestart').hidden = $('plobby').hidden = !h; if (h) paused = true; } else { show(''); if (role !== 'client') paused = false; } if (role === 'host') snapshot();
+  if (!inGame() || !$('end').hidden) return; const open = $('pause').hidden; releaseAll(); if (open) { show('pause'); const h = role !== 'client'; $('pt').textContent = h ? 'Paused' : 'Menu'; $('prestart').hidden = $('plobby').hidden = !h; if (h) paused = true; } else { show(''); if (role !== 'client') paused = false; } if (role === 'host') snapshot();
 }
 function toLobby() { if (role === 'client') return; clearTimeout(endTimer); w = null; paused = false; lob.playing = false; lob.players = lob.players.filter(p => p.on); $('hud').hidden = true; $('pad').hidden = true; big(''); Snd.stop(); show('lobby'); sync(); }
 
