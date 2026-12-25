@@ -35,6 +35,7 @@ const Snd = (() => {
     lose: () => [440, 415, 370, 294].forEach((f, i) => tone(f, f * 0.98, 0.4, 'triangle', 0.18, i * 0.2)),
     boom: () => { hiss(0.45, 320, 0.5, 0.7); tone(140, 35, 0.4, 'sine', 0.5); },
     bell: () => [880, 1318, 1760].forEach(f => tone(f, f, 1.1, 'sine', 0.13)),
+    puff: () => { hiss(0.35, 500, 0.6, 0.22); tone(180, 120, 0.25, 'sine', 0.15); }, windup: () => [300, 360, 430].forEach((f, i) => tone(f, f, 0.05, 'square', 0.06, i * 0.09)), blink: () => tone(1400, 300, 0.22, 'sine', 0.16),
     boots: () => tone(260, 1040, 0.3, 'triangle', 0.2),
     beep: () => tone(500, 500, 0.1, 'triangle', 0.18), go: () => tone(900, 900, 0.3, 'triangle', 0.22), ui: () => tone(620, 700, 0.05, 'sine', 0.1)
   };

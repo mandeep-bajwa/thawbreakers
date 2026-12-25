@@ -4,7 +4,7 @@ An original dig-and-dash platform game for one to six players, in the browser.
 
 Melt holes in ice floors, grab every ember, trap the frost creatures before the ice refreezes, and climb out.
 
-- **Expedition:** 12 co-op levels, then endless generated ones
+- **Expedition:** 50 co-op levels in five biomes, then endless generated ones
 - **Ember Rush:** most embers in 2:30, solo or in two teams
 - **Frostbite:** one player is frozen and hunts the rest
 

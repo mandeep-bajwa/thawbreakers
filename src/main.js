@@ -1,4 +1,4 @@
-const VER = 2, PRE = 'thawbreakers-v1-', $ = id => document.getElementById(id);
+const VER = 3, PRE = 'thawbreakers-v1-', $ = id => document.getElementById(id);
 const LS = { get: (k, d) => { try { const v = localStorage.getItem('thaw.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem('thaw.' + k, JSON.stringify(v)); } catch (e) {} } };
 const MODES = { coop: ['Expedition', 'Work together, share hearts'], rush: ['Ember Rush', 'Most embers in 2:30 wins'], frost: ['Frostbite', 'Dodge whoever is frozen'] };
 const DIFFS = { chill: ['Chill', 'Slow and fewer'], normal: ['Normal', 'A fair chase'], fierce: ['Fierce', 'Fast and more'] };
@@ -14,18 +14,20 @@ const inGame = () => !!w && role !== 'none';
 const keys = new Set(), latch = new Set(), order = {}; let ko = 0, touch = 0, tlatch = 0, padPrev = {};
 const SETS = [{ KeyA: 1, KeyD: 2, KeyW: 4, KeyS: 8, KeyQ: 16, KeyE: 32, KeyF: 64 }, { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 4, ArrowDown: 8, Comma: 16, Period: 32, Slash: 64 }];
 const EXTRA = { KeyZ: 16, KeyX: 32, KeyC: 64, Space: 64, KeyR: 128 };
-const typing = () => /INPUT|SELECT/.test((document.activeElement || {}).tagName || '');
+const typing = () => { const e = document.activeElement; return !!e && /INPUT|SELECT/.test(e.tagName) && e.offsetParent !== null; };
+// name keys the same way on every keyboard: number pads with Num Lock off, and keyboards that send no key code
+const codeOf = e => /^Arrow/.test(e.key) ? e.key : e.code || (e.key === ' ' ? 'Space' : e.key === ',' ? 'Comma' : e.key === '.' ? 'Period' : e.key === '/' ? 'Slash' : /^[a-z]$/i.test(e.key || '') ? 'Key' + e.key.toUpperCase() : e.key || '');
 addEventListener('keydown', e => {
   if (typing()) { if (e.key === 'Enter') { if (document.activeElement.id === 'code') $('bjoin').click(); else document.activeElement.blur(); } return; }
   if (e.metaKey || e.ctrlKey || e.altKey) { keys.clear(); return; }
   Snd.init(); if (e.code === 'Escape' && inGame()) { togglePause(); return; }
   if (!inGame() || !$('pause').hidden || !$('end').hidden || !$('how').hidden) return;
-  if (SETS[0][e.code] || SETS[1][e.code] || EXTRA[e.code]) { e.preventDefault(); if (!e.repeat) { keys.add(e.code); latch.add(e.code); order[e.code] = ++ko; } }
+  const k = codeOf(e); if (SETS[0][k] || SETS[1][k] || EXTRA[k]) { e.preventDefault(); if (!keys.has(k)) { keys.add(k); if (!e.repeat) latch.add(k); order[k] = ++ko; } }
 });
 let dropTouch = () => {};
 const releaseAll = () => { keys.clear(); latch.clear(); dropTouch(); };
 // while Cmd or the Windows key is down, browsers can swallow key-up events, so let go of everything
-addEventListener('keyup', e => { keys.delete(e.code); if (/^(Meta|OS)/.test(e.code)) keys.clear(); });
+addEventListener('keyup', e => { keys.delete(codeOf(e)); keys.delete(e.code); if (/^(Meta|OS)/.test(e.code)) keys.clear(); });
 addEventListener('blur', releaseAll); addEventListener('pagehide', releaseAll); document.addEventListener('visibilitychange', releaseAll);
 const padOk = {};
 function readPad(i) {
@@ -67,31 +69,36 @@ const isTouch = matchMedia('(pointer: coarse)').matches; if (isTouch) document.b
 })();
 
 // ---------- lobby ----------
-const newLobby = () => ({ mode: 'coop', diff: LS.get('diff', 'normal'), level: Math.min(LS.get('next', 0), LEVELS.length), depth: LS.get('depth', 1), teams: false, players: [], playing: false });
+if (!LS.get('mig3', 0)) { // the campaign grew from 12 levels to 50, and two of them moved
+  const b = LS.get('best', {}); if (b[10]) b[35] = b[10]; if (b[11]) b[49] = b[11]; delete b[10]; delete b[11]; LS.set('best', b); LS.set('next', Math.min(10, LS.get('next', 0))); LS.set('mig3', 1);
+}
+const newLobby = () => ({ mode: 'coop', diff: LS.get('diff', 'normal'), level: Math.min(LS.get('next', 0), CAMPAIGN.length), depth: LS.get('depth', 1), teams: false, players: [], playing: false });
 const freeSlot = () => { for (let i = 0; i < 6; i++) if (!lob.players.some(p => p.slot === i)) return i; return -1; };
 const BOTS = ['Wick', 'Soot', 'Tinder', 'Cinder', 'Kindle', 'Flint'];
 function startLocal(r) {
   Snd.init(); const nm = clean($('name').value) || 'Player'; LS.set('name', nm);
-  role = r; lob = newLobby(); lob.players.push({ id: 'me', slot: 0, name: nm, on: true }); mySlot = 0; w = null; demo = null; uiLobby(); show('lobby');
+  bview = -1; role = r; lob = newLobby(); lob.players.push({ id: 'me', slot: 0, name: nm, on: true }); mySlot = 0; w = null; demo = null; uiLobby(); show('lobby');
 }
 function mapInfo() {
-  if (lob.mode !== 'coop') { const a = ARENAS[lob.level % ARENAS.length]; return { name: a.name, rows: a.rows, theme: lob.level % 4 }; }
-  if (lob.level < LEVELS.length) { const l = LEVELS[lob.level]; return { name: `${lob.level + 1}. ${l.name}`, rows: l.rows, hint: l.hint, theme: lob.level / 3 | 0 }; }
-  const g = genLevel(4242 + lob.depth * 31, lob.depth) || LEVELS[lob.depth % 12]; return { name: `Endless, depth ${lob.depth}`, rows: g.rows, hint: 'No two depths are alike.', theme: lob.depth % 4 };
+  if (lob.mode !== 'coop') { const a = ARENAS[lob.level % ARENAS.length]; return { name: a.name, rows: a.rows, theme: lob.level % 5 }; }
+  if (lob.level < CAMPAIGN.length) { const l = CAMPAIGN[lob.level]; return { name: `${lob.level + 1}. ${l.name}`, rows: l.rows, hint: l.hint, theme: l.biome, mon: l.mon }; }
+  const g = genLevel(4242 + lob.depth * 31, lob.depth) || CAMPAIGN[10 + lob.depth % 40]; return { name: `Endless, depth ${lob.depth}`, rows: g.rows, hint: 'No two depths are alike.', theme: g.biome || 0, mon: g.mon };
 }
 function begin() {
   if (role === 'client') return; const m = mapInfo();
   if (lob.mode !== 'coop' && lob.players.length < 2) { while (lob.players.length < 4) addBot(); }
-  lob.playing = true; meta = { name: m.name, rows: m.rows, hint: m.hint || '', theme: m.theme, mode: lob.mode, diff: lob.diff, teams: lob.teams && lob.mode === 'rush', seed: (Math.random() * 1e9) | 0, players: lob.players.map(p => ({ id: p.id, slot: p.slot, name: p.name, bot: !!p.bot || !p.on })) };
-  setWorld(meta); evq = []; paused = false; sendAll({ k: 'start', m: meta }); sendLobby();
+  lob.playing = true; meta = { name: m.name, rows: m.rows, hint: m.hint || '', theme: m.theme, mon: m.mon, mode: lob.mode, diff: lob.diff, teams: lob.teams && lob.mode === 'rush', seed: (Math.random() * 1e9) | 0, players: lob.players.map(p => ({ id: p.id, slot: p.slot, name: p.name, bot: !!p.bot || !p.on })) };
+  setWorld(meta); if (meta.hint) { w.pre = 260; w.t = -110; } evq = []; paused = false; sendAll({ k: 'start', m: meta }); sendLobby();
 }
 function setWorld(m) {
-  w = mkWorld({ rows: m.rows }, m); w.uid = ++uid; theme = m.theme; demo = null; acc = 0; seq = 0; pend = []; buf = []; err = [0, 0]; outq = []; sentVer = 0; playT = 0;
+  w = mkWorld({ rows: m.rows, mon: m.mon }, m); w.uid = ++uid; theme = m.theme; demo = null; acc = 0; seq = 0; pend = []; buf = []; err = [0, 0]; outq = []; sentVer = 0; playT = 0;
   for (const p of w.P) { const q = m.players.find(a => a.slot === p.slot); p.name = q ? q.name : ''; p.q = []; p.ack = 0; p.starve = 0; p.seen = 0; }
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   Draw.reset(); Snd.song(m.seed); show(''); $('hud').hidden = false; $('pad').hidden = !isTouch; layout(); lastBeep = 9; big(m.name, m.mode === 'coop' ? m.hint : MODES[m.mode][1]); hudKey = ''; $('toast').textContent = ''; releaseAll();
   try { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
 }
 function addBot() { const s = freeSlot(); if (s >= 0) lob.players.push({ id: 'bot' + s, slot: s, name: BOTS[s], bot: true, on: true }); }
+let bview = -1;
 function uiLobby() {
   const host = role !== 'client', on = role !== 'solo'; $('share').hidden = !on; $('rcode').textContent = room || '.....'; $('binv').disabled = !room;
   const ul = $('plist'); ul.textContent = '';
@@ -102,9 +109,12 @@ function uiLobby() {
   $('hostadd').hidden = !host; $('opts').hidden = !host; $('bbot').disabled = freeSlot() < 0; $('bcouch').disabled = freeSlot() < 0 || lob.players.some(p => p.id === 'couch');
   const opts = (el, o, cur, cb) => { el.textContent = ''; for (const [k, a, b] of o) { const q = document.createElement('button'); q.setAttribute('aria-pressed', String(k === cur)); q.append(a); if (b) { const s = document.createElement('small'); s.textContent = b; q.append(s); } q.onclick = () => { Snd.play('ui'); cb(k); sync(); }; el.append(q); } };
   if (host) {
-    opts($('modes'), Object.entries(MODES).map(([k, v]) => [k, ...v]), lob.mode, k => { if ((k === 'coop') !== (lob.mode === 'coop')) lob.level = k === 'coop' ? LS.get('next', 0) : 0; lob.mode = k; });
+    opts($('modes'), Object.entries(MODES).map(([k, v]) => [k, ...v]), lob.mode, k => { if ((k === 'coop') !== (lob.mode === 'coop')) { lob.level = k === 'coop' ? Math.min(CAMPAIGN.length, LS.get('next', 0)) : 0; bview = -1; } lob.mode = k; });
     const best = LS.get('best', {}); $('lvh').textContent = lob.mode === 'coop' ? 'Level' : 'Arena';
-    opts($('levels'), lob.mode === 'coop' ? LEVELS.map((l, i) => [i, `${i + 1}. ${l.name}`, best[i] ? 'Best ' + mmss(best[i]) : '']).concat([[LEVELS.length, 'Endless', 'Depth ' + lob.depth]]) : ARENAS.map((l, i) => [i, l.name]), lob.level, k => { lob.level = k; });
+    const co = lob.mode === 'coop', N = CAMPAIGN.length; $('biomes').hidden = !co; if (bview < 0) bview = Math.min(5, lob.level / 10 | 0);
+    if (co) opts($('biomes'), THEME.map((t, b) => [b, t.name, `Levels ${b * 10 + 1} to ${b * 10 + 10}`]).concat([[5, 'Endless', 'Depth ' + lob.depth]]), bview, b => { bview = b; const n = LS.get('next', 0); lob.level = b === 5 ? N : (n / 10 | 0) === b ? n : b * 10; });
+    $('levels').hidden = co && bview === 5;
+    opts($('levels'), co ? CAMPAIGN.map((l, i) => [i, `${i + 1}. ${l.name}`, best[i] ? 'Best ' + mmss(best[i]) : '']).slice(bview * 10, bview * 10 + 10) : ARENAS.map((l, i) => [i, l.name]), lob.level, k => { lob.level = k; });
     opts($('diffs'), Object.entries(DIFFS).map(([k, v]) => [k, ...v]), lob.diff, k => { lob.diff = k; LS.set('diff', k); });
     $('teamrow').hidden = lob.mode !== 'rush'; opts($('teams'), [[false, 'Everyone for themselves'], [true, 'Two teams', 'Odd against even seats']], lob.teams, k => { lob.teams = k; });
   }
@@ -186,22 +196,22 @@ function clientGot(m) {
   if (m.k === 's' && w) gotSnap(m);
   if (m.k === 'pong') rtt = Math.round(performance.now() - m.t);
 }
-const PF = ['x', 'y', 'dir', 'st', 'mv', 'fall', 'lock', 'fast', 'trap', 'out', 'outY', 'nf', 'nfT', 'frost', 'sh', 'item', 'score', 'got', 'traps', 'falls', 'pu'];
-const FF = ['x', 'y', 'dir', 'st', 'mv', 'fall', 'trap', 'has', 'kind', 'lock', 'out', 'id'];
+const PF = ['x', 'y', 'dir', 'st', 'mv', 'fall', 'lock', 'fast', 'trap', 'out', 'outY', 'nf', 'nfT', 'frost', 'sh', 'item', 'score', 'got', 'traps', 'falls', 'pu', 'slow', 'shd', 'mag', 'pl'];
+const FF = ['x', 'y', 'dir', 'st', 'mv', 'fall', 'trap', 'has', 'kind', 'lock', 'out', 'id', 'wind', 'ch', 'mk'];
 const pack = (o, f) => f.map(k => typeof o[k] === 'number' ? Math.round(o[k] * 100) / 100 : o[k]), unpack = (o, a, f) => { f.forEach((k, i) => { o[k] = a[i]; }); return o; };
 function snapshot() {
   const hl = []; for (let i = 0; i < W * H; i++) if (w.hole[i]) hl.push(i, w.hole[i]);
   const br = []; for (let i = 0; i < W * H; i++) if (w.brit[i]) br.push(i, w.brit[i]);
-  const s = { k: 's', u: meta.seed, t: w.t, pre: w.pre, left: w.left, h: w.hearts, o: w.open ? 1 : 0, fz: w.freeze, hl, br, P: w.P.map(p => pack(p, PF)), F: w.F.map(p => pack(p, FF)), ev: evq, pz: paused ? 1 : 0, over: w.over }; evq = [];
-  const full = () => { const e = []; for (let i = 0; i < W * H; i++) if (w.emb[i]) e.push(i); return { em: e, it: w.items }; };
+  const s = { k: 's', u: meta.seed, t: w.t, pre: w.pre, left: w.left, h: w.hearts, o: w.open ? 1 : 0, fz: w.freeze, hl, br, P: w.P.map(p => pack(p, PF)), F: w.F.map(p => pack(p, FF)), ev: evq, pz: paused ? 1 : 0, over: w.over, ky: w.key ? 1 : 0, cl: w.clouds, dc: w.decoy, sn: w.snares }; evq = [];
+  const full = () => { const e = []; for (let i = 0; i < W * H; i++) if (w.emb[i]) e.push(i); return { em: e, it: w.items, bu: w.burn }; };
   const ch = sentVer !== w.ver, f = ch || [...conns.values()].some(c => c.full) ? full() : null; sentVer = w.ver;
   for (const [id, c] of conns) { const p = w.P.find(q => q.id === id); if (c.dataChannel && c.dataChannel.bufferedAmount > 200000) { c.full = 1; continue; } tx(c, { ...s, a: p ? p.ack : 0, ...(ch || c.full ? f : {}) }); c.full = 0; }
 }
 function gotSnap(s) {
   if (s.u !== meta.seed) return; const me = w.P.find(p => p.slot === mySlot), ox = me ? me.x + err[0] : 0, oy = me ? me.y + err[1] : 0;
-  w.pre = s.pre; w.t = s.t; w.left = s.left; w.hearts = s.h; w.open = !!s.o; w.freeze = s.fz; paused = !!s.pz;
+  w.pre = s.pre; w.t = s.t; w.left = s.left; w.hearts = s.h; w.open = !!s.o; w.freeze = s.fz; w.key = !!s.ky; w.clouds = s.cl; w.decoy = s.dc; w.snares = s.sn; paused = !!s.pz;
   w.hole.fill(0); for (let i = 0; i < s.hl.length; i += 2) w.hole[s.hl[i]] = s.hl[i + 1]; w.brit.fill(0); for (let i = 0; i < s.br.length; i += 2) w.brit[s.br[i]] = s.br[i + 1];
-  if (s.em) { w.emb.fill(0); for (const i of s.em) w.emb[i] = 1; w.items = s.it; }
+  if (s.em) { w.emb.fill(0); for (const i of s.em) w.emb[i] = 1; w.items = s.it; for (const i of s.bu) w.g[i] = AIR; }
   const P = s.P.map(a => unpack({}, a, PF)), F = s.F.map(a => unpack({}, a, FF)); buf.push({ t: s.t, P, F }); if (buf.length > 40) buf.shift(); if (Math.abs(playT - (s.t - 6)) > 24) playT = s.t - 6;
   w.P.forEach((p, i) => { if (P[i]) Object.assign(p, P[i]); }); w.F = F.map((f, i) => Object.assign(w.F[i] || { foe: 1 }, f));
   w.trap.fill(0); for (const f of w.F) if (f.st === 1 && f.trap) w.trap[cellOf(f)] = 1; for (const p of w.P) if (p.st === 1 && p.frost && p.trap) w.trap[cellOf(p)] = 1;
@@ -226,8 +236,10 @@ function onEvent(e, quiet) {
   else if (k === 'e') { S1('ember'); Draw.add(cx, cy, 10, '#ffc766', 1.1, -0.02); } else if (k === 'i') S1('item'); else if (k === 'r') { S1('freeze'); Draw.add(cx, y, 4, '#ffffff', 0.5); }
   else if (k === 'x') { S1('hurt'); Draw.add(cx, cy, 26, COL[a] || '#fff', 1.8); if (a === mySlot && !quiet) Draw.bump(9); } else if (k === 's') { S1('shatter'); Draw.add(cx, cy, 28, '#cfeaff', 2); } else if (k === 't') S1('trap'); else if (k === 'l') { S1('ember'); Draw.add(cx, cy, 12, '#ffc766', 1.2, -0.02); }
   else if (k === 'n') Draw.add(cx, cy, 12, '#bfe2ff', 1); else if (k === 'b') Draw.add(cx, cy, 14, '#ffe4a8', 1, -0.03);
-  else if (k === 'ub') { S1('boom'); Draw.add(cx, cy, 50, '#ffae4a', 3); if (!quiet) Draw.bump(12); } else if (k === 'uz') S1('bell'); else if (k === 'uw') S1('boots');
-  else if (quiet) return; else if (k === 'o') { S1('open'); toast('The way out is open. Climb a golden ladder!'); }
+  else if (k === 'ub') { S1('boom'); Draw.add(cx, cy, 50, '#ffae4a', 3); if (!quiet) Draw.bump(12); } else if (k === 'uz') S1('bell'); else if (k === 'us') S1('bell'); else if (k === 'um' || k === 'ud') S1('item'); else if (k === 'ut') S1('trap');
+  else if (k === 'h') { S1('shatter'); Draw.add(cx, cy, 24, '#c8f3ff', 2); } else if (k === 'p') { S1('exit'); Draw.add(cx, cy, 20, '#c9b8ff', 1.4, -0.02); } else if (k === 'q') { S1('puff'); Draw.add(cx, cy, 18, '#d99be8', 1.2, -0.01); }
+  else if (k === 'a') S1('windup'); else if (k === 'v') { S1('blink'); Draw.add(cx, cy, 20, '#ffe28a', 1.6); } else if (k === 'f') Draw.add(cx, cy, 16, '#ff9a5a', 1.6); else if (k === 'j') { S1('trap'); Draw.add(cx, cy, 14, '#e9e4da', 1.4); } else if (k === 'uw') S1('boots');
+  else if (quiet) return; else if (k === 'y') { S1('open'); toast(`${nameOf(a)} found the key. The gates are open!`); } else if (k === 'o') { S1('open'); toast('The way out is open. Climb a golden ladder!'); }
   else if (k === 'w') { S1('exit'); Draw.add(cx, cy, 20, '#ffe08a', 1.6, -0.03); if (w.P.length > 1) toast(nameOf(a) + ' got out'); } else if (k === 'g') { S1('go'); big('Go!'); setTimeout(() => { if (w && !w.over && w.t < 330) big(''); }, 700); }
   else if (k === 'k') toast(`${nameOf(x)} ${y === undefined ? '' : a ? 'iced over ' : 'got '}${nameOf(y)}`); else if (k === 'c') { S1('hurt'); toast(`${nameOf(x)} passed the frost to ${nameOf(y)}`); if (y === mySlot) { Draw.bump(8); big('You\'re frozen!', 'Catch someone to thaw'); setTimeout(() => { if (w && !w.over) big(''); }, 1600); } }
 }
@@ -235,10 +247,10 @@ function hud() {
   const me = w.P.find(p => p.slot === mySlot); let n = 0; for (let i = 0; i < W * H; i++) n += w.emb[i]; const held = w.F.reduce((a, f) => a + (f.has ? 1 : 0), 0); n += held;
   if (w.mode === 'coop' && !w.open && !w.over && held && n === held && w.told !== 2) { w.told = 2; toast(`${held === 1 ? 'A creature has the last ember' : 'Creatures have the last embers'}. Melt the ice in front of it so it falls in, then grab the ember above the hole.`, 9000); }
   else if (w.mode === 'coop' && held && !w.told && !carryTold) { w.told = 1; carryTold = true; toast('A creature picked up an ember. Trap it in a hole to make it drop it.', 6000); }
-  const st = w.mode === 'coop' ? `\u2665 ${w.hearts}   ${w.open ? 'Climb out!' : n + ' ember' + (n === 1 ? '' : 's') + ' left' + (held ? ` (${held} carried)` : '')}   ${mmss(Math.max(0, w.t - 150))}` : mmss(w.left);
+  const st = w.mode === 'coop' ? `\u2665 ${w.hearts}   ${w.open ? 'Climb out!' : n + ' ember' + (n === 1 ? '' : 's') + ' left' + (held ? ` (${held} carried)` : '') + (w.key ? '' : ', find the key')}   ${mmss(Math.max(0, w.t - 150))}` : mmss(w.left);
   const it = me && me.item, tm = w.teams ? [0, 1].map(t => w.P.filter(p => p.slot % 2 === t).reduce((a, p) => a + p.score, 0)) : null;
   const k = st + it + (w.mode === 'coop' && w.P.length < 2 ? '' : w.P.map(p => p.score + ',' + p.frost + p.st + p.name).join()) + (role === 'client' ? rtt > 250 : ''); if (k === hudKey) return; hudKey = k;
-  $('stat').textContent = st + (it ? '   Item: ' + ({ b: 'flare', z: 'bell', w: 'boots' })[it] : '') + (role === 'client' && rtt > 250 ? '   Slow connection' : '');
+  $('stat').textContent = st + (it ? '   Item: ' + ({ b: 'flare', z: 'bell', w: 'boots', s: 'glass dome', m: 'magnet', d: 'decoy', t: 'snare' })[it] : '') + (role === 'client' && rtt > 250 ? '   Slow connection' : '');
   const sc = $('scores'); sc.textContent = ''; sc.hidden = w.P.length < 2;
   if (tm) { const s = document.createElement('span'); s.textContent = `Amber side ${tm[0]} : ${tm[1]} Coral side`; sc.append(s); }
   for (const p of w.P) { const s = document.createElement('span'), i = document.createElement('i'); i.style.background = p.frost ? '#cdf3ff' : COL[p.slot]; s.append(i, `${p.name} ${p.score}`); s.style.opacity = p.st === 0 ? 0.5 : 1; sc.append(s); }
@@ -246,7 +258,7 @@ function hud() {
 }
 function finish() {
   const o = w.over, co = w.mode === 'coop'; big(''); Snd.play(o.win ? 'win' : 'lose'); if (role !== 'client') lob.playing = false;
-  if (co && o.win && role !== 'client') { const t = o.t - 150; if (lob.level < LEVELS.length) { const b = LS.get('best', {}); if (!b[lob.level] || t < b[lob.level]) b[lob.level] = t; LS.set('best', b); LS.set('next', Math.max(LS.get('next', 0), Math.min(LEVELS.length, lob.level + 1))); } else LS.set('depth', lob.depth + 1); }
+  if (co && o.win && role !== 'client') { const t = o.t - 150; if (lob.level < CAMPAIGN.length) { const b = LS.get('best', {}); if (!b[lob.level] || t < b[lob.level]) b[lob.level] = t; LS.set('best', b); LS.set('next', Math.max(LS.get('next', 0), Math.min(CAMPAIGN.length, lob.level + 1))); } else LS.set('depth', lob.depth + 1); }
   const wid = w.uid; clearTimeout(endTimer); endTimer = setTimeout(() => {
     if (!w || w.uid !== wid) return; $('pad').hidden = true; const s = w.P.slice().sort((a, b) => b.score - a.score); let t;
     if (co) t = o.win ? `Level cleared in ${mmss(o.t - 150)}` : 'The cold wins this one';
@@ -259,7 +271,7 @@ function finish() {
 function togglePause() {
   if (!inGame() || !$('end').hidden) return; const open = $('pause').hidden; releaseAll(); if (open) { show('pause'); const h = role !== 'client'; $('pt').textContent = h ? 'Paused' : 'Menu'; $('prestart').hidden = $('plobby').hidden = !h; if (h) paused = true; } else { show(''); if (role !== 'client') paused = false; } if (role === 'host') snapshot();
 }
-function toLobby() { if (role === 'client') return; clearTimeout(endTimer); w = null; paused = false; lob.playing = false; lob.players = lob.players.filter(p => p.on); $('hud').hidden = true; $('pad').hidden = true; big(''); Snd.stop(); show('lobby'); sync(); }
+function toLobby() { if (role === 'client') return; bview = -1; clearTimeout(endTimer); w = null; paused = false; lob.playing = false; lob.players = lob.players.filter(p => p.on); $('hud').hidden = true; $('pad').hidden = true; big(''); Snd.stop(); show('lobby'); sync(); }
 
 // ---------- loop ----------
 const save = l => { for (const p of l) { p.px = p.x; p.py = p.y; } };
@@ -305,15 +317,20 @@ setInterval(() => {
   if (role === 'client' && up) { tx(up, { k: 'ping', t: performance.now() }); if (lastMsg && Date.now() - lastMsg > 9000) { lastMsg = Date.now(); lost(); } }
   if (role === 'host') for (const c of [...conns.values()]) if (c.seen && Date.now() - c.seen > 12000) { hostLost(c); try { c.close(); } catch (e) {} }
 }, 2000);
-function startDemo() { const a = ARENAS[(Math.random() * ARENAS.length) | 0]; theme = (Math.random() * 4) | 0; demo = mkWorld(a, { mode: 'rush', diff: 'normal', seed: (Math.random() * 1e9) | 0, players: [0, 1, 2, 3].map(i => ({ id: i, slot: i, bot: 1 })) }); demo.pre = 0; demo.uid = ++uid; }
+function startDemo() { const a = ARENAS[(Math.random() * ARENAS.length) | 0]; theme = (Math.random() * 5) | 0; demo = mkWorld(a, { mode: 'rush', diff: 'normal', seed: (Math.random() * 1e9) | 0, players: [0, 1, 2, 3].map(i => ({ id: i, slot: i, bot: 1 })) }); demo.pre = 0; demo.uid = ++uid; }
 function layout() { const r = $('stage').getBoundingClientRect(); Draw.size(r.width, r.height); }
 
 // ---------- buttons ----------
 $('bhost').onclick = () => host(); $('bsolo').onclick = () => startLocal('solo'); $('bjoin').onclick = () => join($('code').value); $('bstart').onclick = begin; $('bleave').onclick = () => leave(); $('bbot').onclick = () => { addBot(); sync(); };
 $('bcouch').onclick = () => { const s = freeSlot(); if (s >= 0) lob.players.push({ id: 'couch', slot: s, name: 'Player ' + (s + 1), on: true }); sync(); };
 $('bmenu').onclick = togglePause; $('presume').onclick = togglePause; $('prestart').onclick = () => begin(); $('plobby').onclick = toLobby; $('elob').onclick = toLobby; $('pleave').onclick = () => leave(); $('eagain').onclick = () => begin();
-$('enext').onclick = () => { if (lob.mode !== 'coop') lob.level = (lob.level + 1) % ARENAS.length; else if (lob.level < LEVELS.length) lob.level++; else lob.depth++; begin(); };
-let howFrom = 'home'; $('bhow').onclick = () => { howFrom = 'home'; show('how'); }; $('phow').onclick = () => { howFrom = 'pause'; show('how'); }; $('howx').onclick = () => show(howFrom);
+$('enext').onclick = () => { if (lob.mode !== 'coop') lob.level = (lob.level + 1) % ARENAS.length; else if (lob.level < CAMPAIGN.length) lob.level++; else lob.depth++; begin(); };
+let howFrom = 'home';
+const GUIDE = [['Creatures', [[0, 'Shiverling', 'Chases the closest player. Some try to cut you off.'], [3, 'Puffcap', 'Slow, but leaves spore clouds that slow you too.'], [4, 'Windup', 'Charges when it sees you on its floor. Melt a hole in its path.'], [5, 'Drifter', 'Floats over holes. The flash of melting stuns it.'], [6, 'Blinker', 'Marks where you stand with a ring, then appears there.']]],
+  ['Obstacles', [['thorn', 'Thorns', 'They hurt you, not creatures. A flare burns them.'], ['belt', 'Belts', 'Carry you along. You can run against them.'], ['vent', 'Steam', 'Bursts on a beat. Wait, then run.'], ['gate', 'Gates', 'One key opens them all.'], ['port', 'Doorways', 'Press up to step through to the other one.']]],
+  ['Items', [['b', 'Flare', 'Melts everything around you.'], ['z', 'Bell', 'Stops all the creatures.'], ['w', 'Boots', 'Makes you quick.'], ['s', 'Glass dome', 'Absorbs one hit.'], ['t', 'Snare', 'Holds the next creature that steps on it.'], ['m', 'Magnet', 'Pulls in nearby embers.'], ['d', 'Decoy', 'Creatures chase it instead of you.']]]];
+for (const [h, l] of GUIDE) { const t = document.createElement('h3'), d = document.createElement('div'); t.textContent = h; d.className = 'guide'; for (const [k, n, x] of l) { const e = document.createElement('div'), v = document.createElement('canvas'), q = document.createElement('p'), b = document.createElement('b'); v.width = v.height = 96; b.textContent = n + '. '; q.append(b, x); e.append(v, q); d.append(e); Draw.portrait(v, k); } $('guide').append(t, d); }
+$('bhow').onclick = () => { howFrom = 'home'; show('how'); }; $('phow').onclick = () => { howFrom = 'pause'; show('how'); }; $('howx').onclick = () => show(howFrom);
 $('binv').onclick = async () => { const u = location.href.split('#')[0].split('?')[0] + '#' + room; try { if (navigator.share && isTouch) { await navigator.share({ title: 'Thawbreakers', text: 'Join my Thawbreakers room: ' + room, url: u }); return; } } catch (e) { if (e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch (e) { prompt('Copy this link', u); } };
 const sndUi = () => { Snd.set(set.s, set.m); LS.set('set', set); document.querySelectorAll('.snd').forEach(b => { b.textContent = 'Sound ' + (set.s ? 'on' : 'off'); }); document.querySelectorAll('.mus').forEach(b => { b.textContent = 'Music ' + (set.m ? 'on' : 'off'); }); };
 document.querySelectorAll('.snd').forEach(b => { b.onclick = () => { set.s = !set.s; sndUi(); }; }); document.querySelectorAll('.mus').forEach(b => { b.onclick = () => { set.m = !set.m; sndUi(); }; });
